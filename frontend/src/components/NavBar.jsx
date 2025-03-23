@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { X, Menu } from "lucide-react"; // Icons for menu and close
+import { Link } from "react-router-dom";
 
 function NavBar() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -15,10 +16,10 @@ function NavBar() {
         {/* Desktop Navigation (Hidden on mobile) */}
         <div className="hidden md:flex space-x-5 items-center">
           <a className="text-base text-primary font-plight hover:text-tertiary">Blogs</a>
-          <a href="/login" className="text-base text-primary font-plight hover:text-tertiary">Log In</a>
-          <a href="/signup" className="text-base text-secondary bg-primary px-3 py-2 rounded-3xl font-plight hover:text-tertiary">
+          <Link to="/login" className="text-base text-primary font-plight hover:text-tertiary">Log In</Link>
+          <Link to="/signup" className="text-base text-secondary bg-primary px-3 py-2 rounded-3xl font-plight hover:text-tertiary">
             Get Started
-          </a>
+          </Link>
         </div>
 
         {/* Hamburger Menu (Visible on mobile) */}
