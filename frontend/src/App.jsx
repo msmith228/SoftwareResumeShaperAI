@@ -12,16 +12,23 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 
 const App = () => {
-  // const [user] = useAuthState(auth); 
+  // const [user] = useAuthState(auth);
   return (
     <Router>
-        {/* {user && <Header />} */}
+      {/* {user && <Header />} */}
       <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/" exact element={<LandingPage />} />
+        <Route path="/login" exact element={<Login />} />
+        <Route path="/signup" exact element={<Signup />} />
         {/* Protect Dashboard and Resume Builder */}
-        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
         {/* <Route path="/resume-builder" element={<ProtectedRoute><ResumeBuilder /></ProtectedRoute>} /> */}
         {/* <Route path="/dashboard" element={<Dashboard />} /> */}
       </Routes>

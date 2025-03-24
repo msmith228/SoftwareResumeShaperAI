@@ -1,47 +1,88 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   auth,
   createUserWithEmailAndPassword,
   signInWithPopup,
   googleProvider,
 } from "../../firebase";
-import axios from "axios";
 import mockLogo from "../../assets/images/mockLogo.png";
 import googleIcon from "../../assets/images/google.png";
 
 const Signup = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const validateEmail = (email) => {
+    return email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+  };
 
   const handleSignup = async () => {
+    setError("");
+    setLoading(true);
+    
+    // Validate email and password
+    if (!email || !validateEmail(email)) {
+      setError("Please enter a valid email address");
+      setLoading(false);
+      return;
+    }
+    
+    if (!password || password.length < 6) {
+      setError("Password must be at least 6 characters");
+      setLoading(false);
+      return;
+    }
+    
     try {
+      // Create user with Firebase Authentication
       await createUserWithEmailAndPassword(auth, email, password);
-      const response = await axios.post(
-        "http://localhost:5000/api/auth/signup",
-        { email, password }
-      );
-
-      alert(response.data.message); // ✅ Show success message
+      
+      // Success - redirect to dashboard or home page
+      navigate("/dashboard"); // Replace with your route
     } catch (error) {
-      console.error(
-        "Signup Error:",
-        error.response?.data?.error || error.message
-      );
-      alert("Signup Failed: " + (error.response?.data?.error || error.message)); // ✅ Show actual error
+      console.error("Signup Error:", error.code, error.message);
+      
+      // Handle specific Firebase error codes
+      if (error.code === 'auth/email-already-in-use') {
+        setError('This email is already registered. Please log in instead.');
+      } else if (error.code === 'auth/invalid-email') {
+        setError('Invalid email format. Please check your email.');
+      } else if (error.code === 'auth/weak-password') {
+        setError('Password is too weak. Please use a stronger password.');
+      } else {
+        setError('Signup failed: ' + error.message);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   const signupWithGoogle = async () => {
+    setError("");
+    setLoading(true);
+    
     try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const user = result.user;
-      await axios.post("http://localhost:5000/api/auth/signup", {
-        email: user.email,
-      });
-      alert("Google Signup Successful!");
+      // Sign in with Google popup
+      await signInWithPopup(auth, googleProvider);
+      
+      // Success - redirect to dashboard or home page
+      navigate("/dashboard"); // Replace with your route
     } catch (error) {
-      alert("Google Signup Failed!");
+      console.error("Google Signup Error:", error.code, error.message);
+      
+      if (error.code === 'auth/popup-closed-by-user') {
+        setError('Sign-in popup was closed before completing the sign-in.');
+      } else if (error.code === 'auth/popup-blocked') {
+        setError('Sign-in popup was blocked by the browser. Please allow popups for this site.');
+      } else {
+        setError('Google sign-in failed: ' + error.message);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -50,29 +91,41 @@ const Signup = () => {
       <div className="w-full max-w-md rounded-2xl ">
         <img src={mockLogo} alt="Logo" className="w-20 h-20 mx-auto" />
         <h2 className="text-lg font-plight text-center text-primary mb-5">
-         ResumeShaper
+          ResumeShaper
         </h2>
         <h2 className="text-xl font-plight text-left mb-5 text-primary">
           Create an Account
         </h2>
+        
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            {error}
+          </div>
+        )}
+        
         <div className="flex flex-col space-y-4">
           <input
             type="email"
             placeholder="Email"
             className="input input-bordered w-full text-black border mb-3 p-1.5"
+            value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={loading}
           />
           <input
             type="password"
             placeholder="Password"
             className="input input-bordered w-full text-black border mb-3 p-1.5"
+            value={password}
             onChange={(e) => setPassword(e.target.value)}
+            disabled={loading}
           />
           <button
             onClick={handleSignup}
             className="w-full bg-primary rounded-lg text-white p-2 mb-3"
+            disabled={loading}
           >
-            Signup
+            {loading ? "Processing..." : "Signup"}
           </button>
 
           <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border mb-3">
@@ -84,7 +137,8 @@ const Signup = () => {
           <button
             onClick={signupWithGoogle}
             type="button"
-            className="w-full border border-gray-200 p-2 rounded-lg flex flex-row items-center justify-center gap-2 hover:bg-gray-100"
+            className="w-full border cursor-pointer border-gray-200 p-2 rounded-lg flex flex-row items-center justify-center gap-2 hover:bg-gray-100"
+            disabled={loading}
           >
             <img src={googleIcon} alt="Google Logo" className="w-6 h-6" />
             <p className="text-gray-600 text-sm">Sign in with Google</p>
