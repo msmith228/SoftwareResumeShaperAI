@@ -8,6 +8,7 @@ import {
   getRedirectResult,
   GoogleAuthProvider 
 } from "firebase/auth";
+import { getStorage } from "firebase/storage";
 
 // Your Firebase configuration
 const firebaseConfig = {
@@ -23,11 +24,13 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const storage = getStorage(app);
 const googleProvider = new GoogleAuthProvider();
 
-// Export everything needed for authentication
+// Export everything needed for authentication and storage
 export {
   auth,
+  storage,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
