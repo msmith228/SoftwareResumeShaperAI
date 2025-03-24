@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   auth,
   createUserWithEmailAndPassword,
-  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   googleProvider,
 } from "../../firebase";
 import mockLogo from "../../assets/images/mockLogo.png";
@@ -15,6 +16,29 @@ const Signup = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  // Check for redirect result when component mounts
+  useEffect(() => {
+    const checkRedirectResult = async () => {
+      setLoading(true);
+      try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+          // User successfully signed in after redirect
+          navigate("/dashboard");
+        }
+      } catch (error) {
+        console.error("Redirect result error:", error);
+        if (error.code) {
+          setError(`Google sign-in failed: ${error.message}`);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    checkRedirectResult();
+  }, [navigate]);
 
   const validateEmail = (email) => {
     return email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
@@ -42,7 +66,7 @@ const Signup = () => {
       await createUserWithEmailAndPassword(auth, email, password);
       
       // Success - redirect to dashboard or home page
-      navigate("/dashboard"); // Replace with your route
+      navigate("/dashboard");
     } catch (error) {
       console.error("Signup Error:", error.code, error.message);
       
@@ -66,29 +90,28 @@ const Signup = () => {
     setLoading(true);
     
     try {
-      // Sign in with Google popup
-      await signInWithPopup(auth, googleProvider);
-      
-      // Success - redirect to dashboard or home page
-      navigate("/dashboard"); // Replace with your route
+      // Use redirect instead of popup for Google sign-in
+      await signInWithRedirect(auth, googleProvider);
+      // The page will reload/redirect to Google
+      // After successful authentication, the user will be redirected back
+      // and the useEffect above will handle the result
     } catch (error) {
       console.error("Google Signup Error:", error.code, error.message);
-      
-      if (error.code === 'auth/popup-closed-by-user') {
-        setError('Sign-in popup was closed before completing the sign-in.');
-      } else if (error.code === 'auth/popup-blocked') {
-        setError('Sign-in popup was blocked by the browser. Please allow popups for this site.');
-      } else {
-        setError('Google sign-in failed: ' + error.message);
-      }
-    } finally {
+      setError('Google sign-in failed: ' + error.message);
       setLoading(false);
+    }
+  };
+
+  // Handle Enter key press for email/password signup
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      handleSignup();
     }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-2xl ">
+      <div className="w-full max-w-md rounded-2xl">
         <img src={mockLogo} alt="Logo" className="w-20 h-20 mx-auto" />
         <h2 className="text-lg font-plight text-center text-primary mb-5">
           ResumeShaper
@@ -110,6 +133,7 @@ const Signup = () => {
             className="input input-bordered w-full text-black border mb-3 p-1.5"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            onKeyPress={handleKeyPress}
             disabled={loading}
           />
           <input
@@ -118,6 +142,7 @@ const Signup = () => {
             className="input input-bordered w-full text-black border mb-3 p-1.5"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            onKeyPress={handleKeyPress}
             disabled={loading}
           />
           <button

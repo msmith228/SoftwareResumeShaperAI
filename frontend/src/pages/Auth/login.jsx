@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { auth, signInWithPopup, googleProvider, signInWithEmailAndPassword } from "../../firebase";
+import { 
+  auth, 
+  signInWithRedirect, 
+  getRedirectResult,
+  googleProvider, 
+  signInWithEmailAndPassword 
+} from "../../firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import mockLogo from "../../assets/images/mockLogo.png";
 import googleIcon from "../../assets/images/google.png";
@@ -12,13 +18,36 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // Listen for auth state changes (optional, for redirect if already logged in)
+  // Check for auth state and redirect result when component mounts
   useEffect(() => {
+    // Check if user is already logged in
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         navigate("/dashboard");
       }
     });
+
+    // Check for redirect result
+    const checkRedirectResult = async () => {
+      setLoading(true);
+      try {
+        const result = await getRedirectResult(auth);
+        if (result) {
+          // User successfully signed in after redirect
+          navigate("/dashboard");
+        }
+      } catch (error) {
+        console.error("Redirect result error:", error);
+        if (error.code) {
+          setError(`Google sign-in failed: ${error.message}`);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    checkRedirectResult();
+    
     return () => unsubscribe();
   }, [navigate]);
 
@@ -44,8 +73,7 @@ const Login = () => {
     }
     
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      console.log("Login successful for:", userCredential.user.email);
+      await signInWithEmailAndPassword(auth, email, password);
       navigate("/dashboard");
     } catch (error) {
       console.error("Login Error:", error.code, error.message);
@@ -72,21 +100,14 @@ const Login = () => {
     setLoading(true);
     
     try {
-      await signInWithPopup(auth, googleProvider);
-      navigate("/dashboard");
+      // Use redirect instead of popup for Google sign-in
+      await signInWithRedirect(auth, googleProvider);
+      // The page will reload/redirect to Google
+      // After successful authentication, the user will be redirected back
+      // and the useEffect above will handle the result
     } catch (error) {
       console.error("Google Login Error:", error.code, error.message);
-      
-      if (error.code === 'auth/popup-closed-by-user') {
-        setError('Sign-in popup was closed before completing the sign-in.');
-      } else if (error.code === 'auth/popup-blocked') {
-        setError('Sign-in popup was blocked by the browser. Please allow popups for this site.');
-      } else if (error.code === 'auth/cancelled-popup-request') {
-        setError('Multiple popup requests were triggered. Please try again.');
-      } else {
-        setError('Google sign-in failed: ' + error.message);
-      }
-    } finally {
+      setError('Google sign-in failed: ' + error.message);
       setLoading(false);
     }
   };
@@ -149,7 +170,7 @@ const Login = () => {
           <button
             onClick={loginWithGoogle}
             type="button"
-            className="w-full border border-gray-200 p-2 rounded-lg flex flex-row items-center justify-center gap-2 hover:bg-gray-100"
+            className="w-full border cursor-pointer border-gray-200 p-2 rounded-lg flex flex-row items-center justify-center gap-2 hover:bg-gray-100"
             disabled={loading}
           >
             <img src={googleIcon} alt="Google Logo" className="w-6 h-6" />
