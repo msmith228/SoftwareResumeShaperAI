@@ -1,3 +1,6 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap');
+
+
 @font-face {
     font-family: Poppins-Light;
     src: url("./assets/fonts/Poppins-Light.woff2");
@@ -17,17 +20,23 @@
     src: url("./assets/fonts/Poppins-ExtraLight.woff2");
 }
 
+@font-face {
+    font-family: Outfit;
+    src: url("./assets/fonts/Outfit-VariableFont_wght.ttf");
+}
+
 @import "tailwindcss";
 
 @theme{
     --font-plight: Poppins-Light, sans-serif;
     --font-pregular: Poppins-Regular, sans-serif;
     --font-pextralight: Poppins-ExtraLight, sans-serif;
+    --font-outfit: Outfit, sans-serif;
 
     --color-primary: #24356E;
     --color-primary-100: #1D2B5B;
     --color-secondary: #CFDDF7;
-    --color-tertiary: #EF8747;
+    --color-tertiary: #EF8747;      
 }
 
 :root {

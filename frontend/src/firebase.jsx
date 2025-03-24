@@ -24,13 +24,11 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const storage = getStorage(app);
 const googleProvider = new GoogleAuthProvider();
-
-// Export everything needed for authentication and storage
+export const storage = getStorage(app);
+// Export everything needed for authentication
 export {
   auth,
-  storage,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
