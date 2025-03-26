@@ -65,6 +65,7 @@ const ResumeBuilder = () => {
 
   const [pdfSaved, setPdfSaved] = useState(false);
   const [saveConfirmation, setSaveConfirmation] = useState("");
+  const [savingPDF, setSavingPDF] = useState(false);
 
   useEffect(() => {
     if (aiResume) {
@@ -470,12 +471,15 @@ const ResumeBuilder = () => {
       return;
     }
 
+    setSavingPDF(true); // Set loading state to true when starting the save operation
+    
     const doc = createPDFDocument();
     const pdfBlob = doc.output("blob");
 
     const user = auth.currentUser;
     if (!user) {
       console.error("User is not logged in");
+      setSavingPDF(false); // Reset loading state if user is not logged in
       return;
     }
     const uid = user.uid;
@@ -494,6 +498,8 @@ const ResumeBuilder = () => {
       console.error("Error saving PDF to Firebase:", error);
       setSaveConfirmation("Error saving PDF. Please try again.");
       setTimeout(() => setSaveConfirmation(""), 5000);
+    } finally {
+      setSavingPDF(false); // Reset loading state when operation completes (success or failure)
     }
   };
 
@@ -1292,8 +1298,9 @@ const ResumeBuilder = () => {
               <button
                 className="bg-tertiary text-white px-3 py-2 rounded-3xl hover:text-primary cursor-pointer"
                 onClick={savePDFToFirebase}
+                disabled={savingPDF}
               >
-                Save PDF
+                {savingPDF ? "Saving..." : "Save PDF"}
               </button>
             </div>
             {saveConfirmation && (

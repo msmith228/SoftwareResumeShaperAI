@@ -95,7 +95,7 @@ function CreateCover() {
     const lineHeight = 18; // increased space between lines
 
     // Build content blocks:
-    const headerLines = [companyName + ",", coverDate + ","];
+    const headerLines = [companyName + ",", coverDate];
     const salutation = "Dear Hiring Manager,";
     const bodyLines = doc.splitTextToSize(coverLetter, textAreaWidth);
     const footerLines = ["Sincerely,", requesterName];
@@ -172,7 +172,7 @@ function CreateCover() {
   // Build a preview string that mimics the PDF layout.
   const previewContent = `
 ${companyName}, 
-${coverDate},
+${coverDate}
 
 Dear Hiring Manager,
 
