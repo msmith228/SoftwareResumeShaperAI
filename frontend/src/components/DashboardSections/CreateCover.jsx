@@ -3,7 +3,7 @@ import { jsPDF } from "jspdf";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { auth } from "../../firebase";
-import { Sparkles } from "lucide-react"
+import { Sparkles, Edit, Save } from "lucide-react";
 
 function CreateCover() {
   // Form fields for cover letter details
@@ -15,13 +15,16 @@ function CreateCover() {
   // Cover letter body returned from Gemini (only the body)
   const [coverLetter, setCoverLetter] = useState("");
 
+  // Add state for edit mode
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedCoverLetter, setEditedCoverLetter] = useState("");
+
   // Loading and error state for Gemini API calls
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   // Modal state for previewing the cover letter
   const [modalOpen, setModalOpen] = useState(false);
-
 
   // Gemini call to generate cover letter body only
   const generateCoverLetter = async () => {
@@ -92,19 +95,13 @@ function CreateCover() {
     const lineHeight = 18; // increased space between lines
 
     // Build content blocks:
-    const headerLines = [
-      companyName + ",",
-      coverDate + ","
-    ];
+    const headerLines = [companyName + ",", coverDate + ","];
     const salutation = "Dear Hiring Manager,";
     const bodyLines = doc.splitTextToSize(coverLetter, textAreaWidth);
-    const footerLines = [
-      "Sincerely,",
-      requesterName
-    ];
+    const footerLines = ["Sincerely,", requesterName];
 
     // Gaps between groups (in number of empty lines)
-    const gapHeaderSalutation = 2;  // e.g., 2 blank lines
+    const gapHeaderSalutation = 2; // e.g., 2 blank lines
     const gapSalutationBody = 3;
     const gapBodyFooter = 3;
 
@@ -118,8 +115,6 @@ function CreateCover() {
       ...Array(gapBodyFooter).fill(""),
       ...footerLines,
     ];
-
-
 
     // Calculate total height of the content
     const totalHeight = allLines.length * lineHeight;
@@ -162,6 +157,18 @@ function CreateCover() {
     }
   };
 
+  // Function to handle edit mode toggle
+  const toggleEditMode = () => {
+    if (!isEditing) {
+      // When entering edit mode, initialize the editable text with current cover letter
+      setEditedCoverLetter(coverLetter);
+    } else {
+      // When saving, update the cover letter with edited content
+      setCoverLetter(editedCoverLetter);
+    }
+    setIsEditing(!isEditing);
+  };
+
   // Build a preview string that mimics the PDF layout.
   const previewContent = `
 ${companyName}, 
@@ -177,7 +184,9 @@ ${requesterName}
 
   return (
     <div className="p-6">
-      <h1 className="text-xl text-primary font-pextralight mb-4">Create Cover Letter</h1>
+      <h1 className="text-xl text-primary font-pextralight mb-4">
+        Create Cover Letter
+      </h1>
       <form className="space-y-4">
         <div>
           <label className="block font-plight mb-1">Date</label>
@@ -230,21 +239,52 @@ ${requesterName}
           <Sparkles className="w-5 h-5 mr-2 text-white" />
           {loading ? "Generating..." : "Generate Cover Letter"}
         </button>
-
       </form>
 
       {/* Modal Preview & Export */}
       {modalOpen && (
         <div className="flex mt-10">
           <div className="bg-white rounded-lg max-w-2xl w-full">
-            <h2 className="text-lg font-pextralight mb-4">Cover Letter Preview</h2>
-            <div className="border p-4 rounded mb-4 overflow-auto max-h-96">
-              <pre className="whitespace-pre-wrap">{previewContent}</pre>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-pextralight">Cover Letter Preview</h2>
+              <button
+                className="text-primary hover:text-tertiary flex items-center gap-1"
+                onClick={toggleEditMode}
+              >
+                {isEditing ? (
+                  <>
+                    <Save className="w-4 h-4" /> Save
+                  </>
+                ) : (
+                  <>
+                    <Edit className="w-4 h-4" /> Edit
+                  </>
+                )}
+              </button>
             </div>
-            <button className="w-fit bg-primary text-white px-3 py-2 rounded-3xl hover:text-tertiary cursor-pointer" onClick={exportPDF}>
+            <div className="border p-4 rounded mb-4 h-96">
+              {isEditing ? (
+                <textarea
+                  className="w-full h-full p-0 border-none focus:outline-none resize-none overflow-auto"
+                  value={editedCoverLetter}
+                  onChange={(e) => setEditedCoverLetter(e.target.value)}
+                />
+              ) : (
+                <pre className="whitespace-pre-wrap h-full overflow-auto">
+                  {previewContent}
+                </pre>
+              )}
+            </div>
+            <button
+              className="w-fit bg-primary text-white px-3 py-2 rounded-3xl hover:text-tertiary cursor-pointer"
+              onClick={exportPDF}
+            >
               Export as PDF
             </button>
-            <button className="ml-5 text-red-600" onClick={() => setModalOpen(false)}>
+            <button
+              className="ml-5 text-red-600"
+              onClick={() => setModalOpen(false)}
+            >
               Close
             </button>
           </div>

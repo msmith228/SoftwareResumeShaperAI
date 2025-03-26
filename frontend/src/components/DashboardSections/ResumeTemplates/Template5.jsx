@@ -106,6 +106,9 @@ export function generateTemplate5PDF(resume) {
     doc.setFont("helvetica", "normal");
     doc.text(exp.company || "Company Name, City, State", marginLeft, currentY);
     currentY += lineHeight;
+    
+    // Add a small line break after company name
+    currentY += 5;
 
     // Responsibilities in bullet points
     // We'll split by newline or just treat the entire string as one bullet

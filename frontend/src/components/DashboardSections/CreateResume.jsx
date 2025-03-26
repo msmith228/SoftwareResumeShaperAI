@@ -5,13 +5,11 @@ import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { auth } from "../../firebase"; // adjust the path to your firebase config file
 import { Plus, ArrowUp, ArrowDown, Sparkles } from "lucide-react"
 
-import { generateTemplate1PDF } from "./ResumeTemplates/Template1";
 import { generateTemplate2PDF } from "./ResumeTemplates/Template2";
 import { generateTemplate3PDF } from "./ResumeTemplates/Template3";
 import { generateTemplate4PDF } from "./ResumeTemplates/Template4";
 import { generateTemplate5PDF } from "./ResumeTemplates/Template5";
 
-import temp1 from "../../assets/images/temp1.webp";
 import temp2 from "../../assets/images/temp2.webp";
 import temp3 from "../../assets/images/temp3.webp";
 import temp4 from "../../assets/images/temp5.webp";
@@ -77,7 +75,6 @@ const ResumeBuilder = () => {
   }, [aiResume]);
 
   const templateImages = {
-    template1: temp1,
     template2: temp2,
     template3: temp3,
     template4: temp4,
@@ -96,7 +93,7 @@ const ResumeBuilder = () => {
     photo: "",
     // Step 2: Work Experience (multiple entries)
     workExperience: [
-      { jobTitle: "", company: "", duration: "", responsibilities: "" },
+      { jobTitle: "", company: "", startDate: "", endDate: "", responsibilities: "" },
     ],
     // Step 3: Education (multiple entries)
     education: [{ school: "", degree: "", graduationYear: "" }],
@@ -109,7 +106,7 @@ const ResumeBuilder = () => {
       references: [], // now an array of objects { name, contact }
     },
     // Step 6: Template Selection
-    template: "template1",
+    template: "template2",
     // Step 7: AI Optimization
     optimized: false,
   });
@@ -289,7 +286,11 @@ const ResumeBuilder = () => {
       You are an expert resume optimizer.
       Given the following resume details:
       - Name: ${resume.name}
-      - Work Experience: ${JSON.stringify(resume.workExperience)}
+      - Work Experience: ${JSON.stringify(resume.workExperience.map(exp => ({
+        ...exp,
+        // Combine start and end dates for the prompt
+        duration: `${exp.startDate} - ${exp.endDate}`,
+      })))}
       - Education: ${JSON.stringify(resume.education)}
       - Additional Content: ${JSON.stringify(resume.additionalContent)}
       - Current Summary: ${resume.summary}
@@ -392,11 +393,25 @@ const ResumeBuilder = () => {
 
   // Update: merges AI data into main resume, closes modal, goes to next step
   const handleUpdateAiResume = () => {
+    // When updating from AI data, we need to split the duration back into start and end dates
+    const processedWorkExperience = editableAiResume.workExperience.map(exp => {
+      // If the AI returns a combined duration field, split it
+      if (exp.duration && !exp.startDate && !exp.endDate) {
+        const [startDate, endDate] = exp.duration.split(' - ');
+        return {
+          ...exp,
+          startDate: startDate || '',
+          endDate: endDate || '',
+        };
+      }
+      return exp;
+    });
+
     setResume((prev) => ({
       ...prev,
       summary: editableAiResume.summary || prev.summary,
       skills: editableAiResume.skills || prev.skills,
-      workExperience: editableAiResume.workExperience || prev.workExperience,
+      workExperience: processedWorkExperience || prev.workExperience,
       education: editableAiResume.education || prev.education,
     }));
     setShowOptimizeModal(false);
@@ -409,9 +424,6 @@ const ResumeBuilder = () => {
   const createPDFDocument = () => {
     let doc;
     switch (resume.template) {
-      case "template1":
-        doc = generateTemplate1PDF(resume);
-        break;
       case "template2":
         doc = generateTemplate2PDF(resume);
         break;
@@ -426,7 +438,7 @@ const ResumeBuilder = () => {
         break;
       // add more cases as needed
       default:
-        doc = generateTemplate1PDF(resume);
+        doc = generateTemplate2PDF(resume);
     }
     return doc;
   };
@@ -607,18 +619,36 @@ const ResumeBuilder = () => {
                     setResume({ ...resume, workExperience: newWorkExp });
                   }}
                 />
-                <label className="block font-plight mb-1">Duration</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Jan 2020 - Present"
-                  className="input input-bordered w-full mb-3 border p-1"
-                  value={exp.duration}
-                  onChange={(e) => {
-                    const newWorkExp = [...resume.workExperience];
-                    newWorkExp[index].duration = e.target.value;
-                    setResume({ ...resume, workExperience: newWorkExp });
-                  }}
-                />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-plight mb-1">Start Date</label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Jan 2020"
+                      className="input input-bordered w-full mb-3 border p-1"
+                      value={exp.startDate}
+                      onChange={(e) => {
+                        const newWorkExp = [...resume.workExperience];
+                        newWorkExp[index].startDate = e.target.value;
+                        setResume({ ...resume, workExperience: newWorkExp });
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-plight mb-1">End Date</label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Present or Dec 2023"
+                      className="input input-bordered w-full mb-3 border p-1"
+                      value={exp.endDate}
+                      onChange={(e) => {
+                        const newWorkExp = [...resume.workExperience];
+                        newWorkExp[index].endDate = e.target.value;
+                        setResume({ ...resume, workExperience: newWorkExp });
+                      }}
+                    />
+                  </div>
+                </div>
                 <label className="block font-plight mb-1">Responsibilities</label>
                 <textarea
                   placeholder="List your responsibilities"
@@ -664,7 +694,7 @@ const ResumeBuilder = () => {
                   ...resume,
                   workExperience: [
                     ...resume.workExperience,
-                    { jobTitle: "", company: "", duration: "", responsibilities: "" },
+                    { jobTitle: "", company: "", startDate: "", endDate: "", responsibilities: "" },
                   ],
                 })
               }
@@ -950,8 +980,8 @@ const ResumeBuilder = () => {
         return (
           <div>
             <h3 className="text-xl text-primary font-pextralight mb-5">Step 6: Template Selection</h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
-              {["template1", "template2", "template3", "template4", "template5"].map((tpl) => (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {["template2", "template3", "template4", "template5"].map((tpl) => (
                 <div
                   key={tpl}
                   className={`relative overflow-hidden rounded-2xl shadow-md transition-all duration-300 ${resume.template === tpl ? "border-2 border-primary scale-105" : "border-2 border-gray-300"
@@ -1012,7 +1042,7 @@ const ResumeBuilder = () => {
                         {resume.workExperience.map((exp, i) => (
                           <div key={i} className="mb-2">
                             <p className="font-pextralight text-primary">
-                              {exp.jobTitle} at {exp.company} ({exp.duration})
+                              {exp.jobTitle} at {exp.company} ({exp.startDate} - {exp.endDate})
                             </p>
                             <p>{exp.responsibilities}</p>
                           </div>

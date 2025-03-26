@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
   auth, 
@@ -8,12 +8,20 @@ import {
   signInWithEmailAndPassword 
 } from "../../firebase";
 import { onAuthStateChanged } from "firebase/auth";
-import mockLogo from "../../assets/images/mockLogo.png";
 import googleIcon from "../../assets/images/google.png";
+import { Formik, Form, Field, ErrorMessage, useFormik } from "formik";
+import * as Yup from "yup";
+
+// Validation schema
+const LoginSchema = Yup.object().shape({
+  email: Yup.string()
+    .email("Invalid email address")
+    .required("Email is required"),
+  password: Yup.string()
+    .required("Password is required")
+});
 
 const Login = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -51,29 +59,12 @@ const Login = () => {
     return () => unsubscribe();
   }, [navigate]);
 
-  const validateEmail = (email) => {
-    return email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
-  };
-
-  const handleLogin = async () => {
+  const handleSubmit = async (values, { setSubmitting }) => {
     setError("");
     setLoading(true);
     
-    // Validate email and password
-    if (!email || !validateEmail(email)) {
-      setError("Please enter a valid email address");
-      setLoading(false);
-      return;
-    }
-    
-    if (!password) {
-      setError("Please enter your password");
-      setLoading(false);
-      return;
-    }
-    
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, values.email, values.password);
       navigate("/dashboard");
     } catch (error) {
       console.error("Login Error:", error.code, error.message);
@@ -92,6 +83,7 @@ const Login = () => {
       }
     } finally {
       setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -109,13 +101,6 @@ const Login = () => {
       console.error("Google Login Error:", error.code, error.message);
       setError('Google sign-in failed: ' + error.message);
       setLoading(false);
-    }
-  };
-
-  // Handle Enter key press for login
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      handleLogin();
     }
   };
 
@@ -146,49 +131,62 @@ const Login = () => {
           </div>
         )}
         
-        <div className="flex flex-col space-y-4">
-          <input
-            type="email"
-            placeholder="Email"
-            className="input input-bordered w-full text-black border mb-3 p-1.5"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyPress={handleKeyPress}
-            disabled={loading}
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            className="input input-bordered w-full text-black border mb-3 p-1.5"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyPress={handleKeyPress}
-            disabled={loading}
-          />
-          <button
-            onClick={handleLogin}
-            className="w-full bg-primary rounded-lg text-white p-2 mb-3"
-            disabled={loading}
-          >
-            {loading ? "Processing..." : "Login"}
-          </button>
+        <Formik
+          initialValues={{ email: "", password: "" }}
+          validationSchema={LoginSchema}
+          onSubmit={handleSubmit}
+        >
+          {({ isSubmitting, handleSubmit }) => (
+            <Form className="flex flex-col space-y-4">
+              <div>
+                <Field
+                  type="email"
+                  name="email"
+                  placeholder="Email"
+                  className="input input-bordered w-full text-black border mb-1 p-1.5"
+                  disabled={loading || isSubmitting}
+                />
+                <ErrorMessage name="email" component="div" className="text-red-500 text-sm mb-2" />
+              </div>
+              
+              <div>
+                <Field
+                  type="password"
+                  name="password"
+                  placeholder="Password"
+                  className="input input-bordered w-full text-black border mb-1 p-1.5"
+                  disabled={loading || isSubmitting}
+                />
+                <ErrorMessage name="password" component="div" className="text-red-500 text-sm mb-2" />
+              </div>
+              
+              <button
+                type="submit"
+                className="w-full cursor-pointer bg-primary rounded-lg text-white p-2 mb-3"
+                disabled={loading || isSubmitting}
+              >
+                {loading || isSubmitting ? "Processing..." : "Login"}
+              </button>
 
-          <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border mb-3">
-            <span className="relative z-10 bg-background px-2 text-muted-foreground">
-              Or continue with
-            </span>
-          </div>
+              <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border mb-3">
+                <span className="relative z-10 bg-background px-2 text-muted-foreground">
+                  Or continue with
+                </span>
+              </div>
 
-          <button
-            onClick={loginWithGoogle}
-            type="button"
-            className="w-full border cursor-pointer border-gray-200 p-2 rounded-lg flex flex-row items-center justify-center gap-2 hover:bg-gray-100"
-            disabled={loading}
-          >
-            <img src={googleIcon} alt="Google Logo" className="w-6 h-6" />
-            <p className="text-gray-600 text-sm">Sign in with Google</p>
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={loginWithGoogle}
+                className="w-full border cursor-pointer border-gray-200 p-2 rounded-lg flex flex-row items-center justify-center gap-2 hover:bg-gray-100"
+                disabled={loading || isSubmitting}
+              >
+                <img src={googleIcon} alt="Google Logo" className="w-6 h-6" />
+                <p className="text-gray-600 text-sm">Sign in with Google</p>
+              </button>
+            </Form>
+          )}
+        </Formik>
+        
         <p className="text-center mt-4 text-sm">
           Don't have an account?{" "}
           <Link

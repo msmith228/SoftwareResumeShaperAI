@@ -6,7 +6,9 @@ import {
   signInWithPopup, 
   signInWithRedirect,
   getRedirectResult,
-  GoogleAuthProvider 
+  GoogleAuthProvider,
+  setPersistence,
+  browserLocalPersistence 
 } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
@@ -24,6 +26,13 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+
+// Set persistence to LOCAL (this ensures the user stays logged in even after browser restart)
+setPersistence(auth, browserLocalPersistence)
+  .catch((error) => {
+    console.error("Error setting persistence:", error);
+  });
+
 const googleProvider = new GoogleAuthProvider();
 export const storage = getStorage(app);
 // Export everything needed for authentication
