@@ -1173,7 +1173,9 @@ const ResumeBuilder = () => {
                             <textarea
                               className="border p-1 rounded w-full"
                               rows={3}
-                              value={exp.responsibilities}
+                              value={Array.isArray(exp.responsibilities) 
+                                ? exp.responsibilities.map(resp => resp.endsWith('.') ? resp.slice(0, -1) : resp).join(', ') 
+                                : exp.responsibilities}
                               onChange={(e) => {
                                 const newWork = [...editableAiResume.workExperience];
                                 newWork[i].responsibilities = e.target.value;
