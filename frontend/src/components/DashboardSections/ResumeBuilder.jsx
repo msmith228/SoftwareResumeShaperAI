@@ -90,43 +90,67 @@ const ResumeBuilder = ({ setActiveSection }) => {
       <div className="border-t border-gray-300 mt-5">
         <p className="text-lg font-pextralight text-primary mt-5">My Resumes</p>
         {savedResumes.length > 0 ? (
-          savedResumes.map((item, index) => (
-            <div key={index} className="flex justify-between border p-2 rounded my-2">
-              <div className="flex flex-col gap-2">
-                <span className="font-semibold">{item.name}</span>
-                <div className="w-48 h-48 border">
-                  <iframe
-                    src={item.url}
-                    title={`Preview ${item.name}`}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-4">
+            {savedResumes.map((item, index) => (
+              <div key={index} className="border rounded-lg shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
+                <div className="p-3 border-b bg-gray-50">
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium text-primary">Resume {index + 1}</span>
+                    <div className="flex gap-2">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:text-blue-800 transition-colors p-1 rounded-full hover:bg-blue-100"
+                        title="Download Resume"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                      </a>
+                      <button
+                        onClick={() => handleDelete(item.ref)}
+                        className="text-red-600 cursor-pointer hover:text-red-800 transition-colors p-1 rounded-full hover:bg-red-100"
+                        title="Delete Resume"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="w-full h-80 overflow-hidden">
+                  <object
+                    data={item.url}
+                    type="application/pdf"
                     className="w-full h-full"
-                    // style={{ filter: "blur(4px)" }}
-                  />
+                    style={{ transform: "scale(1.2)", transformOrigin: "top left" }}
+                  >
+                    <p className="p-4 text-center">Unable to display PDF. <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Download</a> instead.</p>
+                  </object>
+                </div>
+                <div className="p-3 bg-white flex justify-center">
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors flex items-center gap-2"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    View Resume
+                  </a>
                 </div>
               </div>
-              <div className="flex gap-2 items-end">
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary"
-                >
-                  Download
-                </a>
-                <button
-                  onClick={() => handleDelete(item.ref)}
-                  className="text-red-600 hover:text-red-800"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
+            ))}
+          </div>
         ) : (
-          <p>No resumes saved.</p>
+          <p className="mt-4 text-gray-500 italic">No resumes saved.</p>
         )}
-
       </div>
-
 
     </div>
   );

@@ -86,7 +86,7 @@ export function generateTemplate4PDF(resume) {
   doc.setTextColor(...bodyTextColor);
 
   // We'll place each skill in a "pill." For simplicity, we just draw a rounded rect behind each skill text.
-  // We’ll assume resume.skills is an array of strings. If empty, use sample data.
+  // We'll assume resume.skills is an array of strings. If empty, use sample data.
   const skillList = resume.skills.length > 0 ? resume.skills : 
     ["Digital Data Analytics/Marketing", "Adobe Photoshop", "Adobe Illustrator", "Google Analytics", "HTML & CSS"];
   
@@ -132,12 +132,13 @@ export function generateTemplate4PDF(resume) {
     // Job Title
     doc.setFont("helvetica", "bold");
     doc.text(exp.jobTitle || "Job Title", marginLeft, currentY);
-    currentY += lineHeight;
+    currentY += lineHeight + 5; // Added 5pt extra spacing after job title
+    
     // Company
     doc.setFont("helvetica", "normal");
     doc.text(exp.company || "Company, City, State", marginLeft, currentY);
-    currentY += lineHeight;
-
+    currentY += lineHeight + 8; // Added 8pt extra spacing after company
+    
     // Responsibilities
     const respLines = doc.splitTextToSize(
       exp.responsibilities || "Describe achievements, tasks, etc...",
@@ -147,7 +148,7 @@ export function generateTemplate4PDF(resume) {
       doc.text(line, marginLeft, currentY);
       currentY += lineHeight;
     });
-    currentY += 15; // extra gap
+    currentY += 25; // Increased from 15 to 25 for more space between experiences
   });
 
   // -------------------------
