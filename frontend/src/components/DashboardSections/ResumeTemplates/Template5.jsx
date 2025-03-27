@@ -115,28 +115,17 @@ export function generateTemplate5PDF(resume) {
     const respText =
       exp.responsibilities ||
       "List of achievements, responsibilities, etc. Use bullet points or paragraphs...";
-    
-    // Split the responsibilities by newline to handle paragraphs
-    const paragraphs = respText.split('\n');
-    
-    paragraphs.forEach((paragraph) => {
-      const bulletLines = doc.splitTextToSize(paragraph, pageWidth - marginLeft * 2 - 20);
-      
-      // Add bullet only to the first line of each paragraph
-      doc.circle(marginLeft, currentY - 3, 2, "F"); // bullet
-      doc.text(bulletLines[0], marginLeft + 10, currentY);
-      currentY += lineHeight;
-      
-      // Handle any wrapped lines in this paragraph (after the first line)
-      for (let i = 1; i < bulletLines.length; i++) {
-        doc.text(bulletLines[i], marginLeft + 10, currentY);
-        currentY += lineHeight;
+    const bulletLines = doc.splitTextToSize(respText, pageWidth - marginLeft * 2 - 20);
+    bulletLines.forEach((line, i) => {
+      // We'll place a bullet on the first line, then indent subsequent lines
+      if (i === 0) {
+        doc.circle(marginLeft, currentY - 3, 2, "F"); // bullet
+        doc.text(line, marginLeft + 10, currentY);
+      } else {
+        doc.text(line, marginLeft + 10, currentY);
       }
-      
-      // Add extra space after each paragraph
-      currentY += 10;
+      currentY += lineHeight;
     });
-    
     currentY += 15;
   });
 
