@@ -9,11 +9,13 @@ import { generateTemplate2PDF } from "./ResumeTemplates/Template2";
 import { generateTemplate3PDF } from "./ResumeTemplates/Template3";
 import { generateTemplate4PDF } from "./ResumeTemplates/Template4";
 import { generateTemplate5PDF } from "./ResumeTemplates/Template5";
+import { generateTemplate6PDF } from "./ResumeTemplates/Template6";
 
 import temp2 from "../../assets/images/temp2.webp";
 import temp3 from "../../assets/images/temp3.webp";
 import temp4 from "../../assets/images/temp5.webp";
 import temp5 from "../../assets/images/temp.webp";
+import temp6 from "../../assets/images/temp6.webp";
 
 // Yup schema for Personal Information (Step 1)
 const personalInfoSchema = yup.object().shape({
@@ -80,6 +82,7 @@ const ResumeBuilder = () => {
     template3: temp3,
     template4: temp4,
     template5: temp5,
+    template6: temp6,
   };
 
   // Updated state with separate fields for phone, email, address and stackable fields.
@@ -436,6 +439,9 @@ const ResumeBuilder = () => {
         break;
       case "template5":
         doc = generateTemplate5PDF(resume);
+        break;
+      case "template6":
+        doc = generateTemplate6PDF(resume);
         break;
       // add more cases as needed
       default:
@@ -987,7 +993,7 @@ const ResumeBuilder = () => {
           <div>
             <h3 className="text-xl text-primary font-pextralight mb-5">Step 6: Template Selection</h3>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {["template2", "template3", "template4", "template5"].map((tpl) => (
+              {["template2", "template3", "template4", "template5", "template6"].map((tpl) => (
                 <div
                   key={tpl}
                   className={`relative overflow-hidden rounded-2xl shadow-md transition-all duration-300 ${resume.template === tpl ? "border-2 border-primary scale-105" : "border-2 border-gray-300"
