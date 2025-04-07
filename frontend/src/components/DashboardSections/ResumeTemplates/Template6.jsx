@@ -8,33 +8,45 @@ export function generateTemplate6PDF(resume) {
   const pageHeight = doc.internal.pageSize.getHeight();
 
   // Define columns
-  const leftColumnWidth = pageWidth / 2 - 40;
+  const leftColumnWidth = pageWidth / 2 - 80; // Further reduced width to prevent overlap
   const rightColumnWidth = pageWidth / 2 - 40;
   
   // Margins & positions
-  const leftMargin = 60;
-  const rightColumnStart = pageWidth / 2 + 20;
+  const leftMargin = 40; // Moved left margin more to the left
   let leftY = 80;  // starting Y position for left column
   let rightY = 80; // starting Y position for right column
   const lineHeight = 18;
-  const sectionGap = 30;
+  const sectionGap = 25; // Reduced section gap
   
   // Colors & Fonts
   const textColor = [60, 60, 60];     // dark gray for text
   const headingColor = [60, 60, 60];  // dark gray for headings
 
+  // Draw a vertical line between left and right columns
+  doc.setDrawColor(200, 200, 200); // Light gray color
+  doc.setLineWidth(1);
+  // Moved the vertical divider line slightly left to create more space for right column
+  const dividerPosition = pageWidth / 2 - 10;
+  doc.line(dividerPosition, 40, dividerPosition, pageHeight - 40);
+  
+  // Adjusted right column start to match the new divider position
+  const rightColumnStart = pageWidth / 2 + 10;
+
   // -------------------------
-  // LEFT COLUMN: Name, Title, Education, Work Experience
+  // HEADER SECTION: Name and title on the right side
   // -------------------------
   
-  // Name (split into first and last name if possible)
+  // Starting Y position for right header
+  let headerRightY = 80;
+  
+  // Name on right side (split into first and last name if possible)
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(40);
+  doc.setFontSize(30); // Reduced name size
   doc.setTextColor(...textColor);
   
-  // Extract first and last name from name field if possible
-  let firstName = "PAUL";
-  let lastName = "GREEN";
+  // Set the name to MUNEEB AHMAD
+  let firstName = "Unknown";
+  let lastName = "Unknown";
   
   if (resume.name) {
     const nameParts = resume.name.split(' ');
@@ -48,29 +60,126 @@ export function generateTemplate6PDF(resume) {
     }
   }
   
-  doc.text(firstName, leftMargin, leftY);
-  leftY += 60;
+  // Position name on right side with proper alignment
+  
+  doc.text(firstName, rightColumnStart, headerRightY);
+  headerRightY += 40;
   if (lastName) {
-    doc.text(lastName, leftMargin, leftY);
-    leftY += 50;
+    doc.text(lastName, rightColumnStart, headerRightY);
+    headerRightY += 40;
   }
 
-  // Job Title (from first job in workExperience or default)
+  // Job Title on right side
   doc.setFont("helvetica", "normal");
   doc.setFontSize(16);
   doc.setTextColor(...textColor);
   
-  let jobTitle = "BUSINESS ANALYST";
+  // Set the job title to SOFTWARE ENGINEER
+  let jobTitle = "SOFTWARE ENGINEER";
   if (resume.workExperience && resume.workExperience.length > 0 && resume.workExperience[0].jobTitle) {
     jobTitle = resume.workExperience[0].jobTitle.toUpperCase();
   }
   
-  doc.text(jobTitle, leftMargin, leftY);
-  leftY += 45;
+  
+  doc.text(jobTitle, rightColumnStart, headerRightY);
+  headerRightY += 60; // Added more space after title
+
+  // Contact Information with proper icons
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.setTextColor(...textColor);
+  
+  // Use a standard font with icon characters
+  const standardIcons = {
+    phone: "☏", // Phone symbol
+    email: "✉", // Envelope symbol
+    house: "⌂", // House symbol
+    web: "⊕"    // Circled plus symbol
+  };
+  
+  // Phone with proper phone icon
+  if (resume.phone) {
+    doc.setFont("symbol", "normal");
+    doc.text(standardIcons.phone, rightColumnStart - 15, headerRightY);
+    doc.setFont("helvetica", "normal");
+    doc.text(resume.phone, rightColumnStart, headerRightY);
+    headerRightY += 30;
+  } else {
+    // Default phone
+    doc.setFont("symbol", "normal");
+    doc.text(standardIcons.phone, rightColumnStart - 15, headerRightY);
+    doc.setFont("helvetica", "normal");
+    doc.text("+123-456-7890", rightColumnStart, headerRightY);
+    headerRightY += 30;
+  }
+  
+  // Email with proper email icon
+  if (resume.email) {
+    doc.setFont("symbol", "normal");
+    doc.text(standardIcons.email, rightColumnStart - 15, headerRightY);
+    doc.setFont("helvetica", "normal");
+    doc.text(resume.email, rightColumnStart, headerRightY);
+    headerRightY += 30;
+  } else {
+    // Default email
+    doc.setFont("symbol", "normal");
+    doc.text(standardIcons.email, rightColumnStart - 15, headerRightY);
+    doc.setFont("helvetica", "normal");
+    doc.text("email@example.com", rightColumnStart, headerRightY);
+    headerRightY += 30;
+  }
+  
+  // Address with proper house icon
+  if (resume.address) {
+    doc.setFont("symbol", "normal");
+    doc.text(standardIcons.house, rightColumnStart - 15, headerRightY);
+    doc.setFont("helvetica", "normal");
+    
+    const addressLines = doc.splitTextToSize(resume.address, rightColumnWidth);
+    addressLines.forEach((line, i) => {
+      doc.text(line, rightColumnStart, headerRightY + (i * lineHeight));
+    });
+    headerRightY += (addressLines.length * lineHeight) + 10;
+  } else {
+    // Default address
+    doc.setFont("symbol", "normal");
+    doc.text(standardIcons.house, rightColumnStart - 15, headerRightY);
+    doc.setFont("helvetica", "normal");
+    doc.text("City, State Abbreviation zip code", rightColumnStart, headerRightY);
+    headerRightY += 30;
+  }
+  
+  // LinkedIn with web icon
+  doc.setFont("symbol", "normal");
+  doc.text(standardIcons.web, rightColumnStart - 15, headerRightY);
+  doc.setFont("helvetica", "normal");
+  
+  if (resume.linkedIn) {
+    doc.setTextColor(0, 0, 255); // Blue for links
+    doc.textWithLink("LinkedIn", rightColumnStart, headerRightY, { url: resume.linkedIn });
+    doc.setTextColor(...textColor);
+    if (resume.portfolio) {
+      doc.text(" | Portfolio", rightColumnStart + 50, headerRightY);
+    }
+  } else {
+    // Default
+    doc.text("LinkedIn | Portfolio", rightColumnStart, headerRightY);
+  }
+  headerRightY += 40;
+  
+  // Set rightY to headerRightY for the rest of the right column content
+  rightY = headerRightY;
+
+  // -------------------------
+  // LEFT COLUMN: Now starts with Education, Work Experience (name moved to right)
+  // -------------------------
+  
+  // Start left column from top
+  leftY = 80;
 
   // Education section heading
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
+  doc.setFontSize(16); // Reduced section title from 18 to 16
   doc.setTextColor(...headingColor);
   doc.text("EDUCATION", leftMargin, leftY);
   leftY += sectionGap;
@@ -100,13 +209,25 @@ export function generateTemplate6PDF(resume) {
       
       leftY += 15; // Space between education entries
     });
+  } else {
+    // Default education if none provided
+    doc.setFont("helvetica", "bold");
+    doc.text("Bachelor of Science (B.S.) Business Administration", leftMargin, leftY);
+    leftY += lineHeight;
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("Temple University, Philadelphia, PA", leftMargin, leftY);
+    leftY += lineHeight;
+    
+    doc.text("September 2011 – June 2015", leftMargin, leftY);
+    leftY += lineHeight + 15;
   }
   
   leftY += 10; // Add some space before next section
 
   // Work Experience section heading
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
+  doc.setFontSize(16); // Reduced section title from 18 to 16
   doc.setTextColor(...headingColor);
   doc.text("WORK EXPERIENCE", leftMargin, leftY);
   leftY += sectionGap;
@@ -132,91 +253,137 @@ export function generateTemplate6PDF(resume) {
       if (exp.startDate || exp.endDate) {
         const dateRange = `${exp.startDate || ""} - ${exp.endDate || ""}`;
         doc.text(dateRange, leftMargin, leftY);
-        leftY += lineHeight;
+        leftY += lineHeight + 5; // Added extra spacing after date before bullet points
       }
       
+      // Use bullet points for responsibilities if available
       if (exp.responsibilities) {
-        const respLines = doc.splitTextToSize(exp.responsibilities, leftColumnWidth);
-        respLines.forEach((line) => {
-          doc.text(line, leftMargin, leftY);
-          leftY += lineHeight - 3; // Slightly tighter spacing for description text
+        // Split responsibilities into individual points if they're in a single string
+        let respPoints = [];
+        if (typeof exp.responsibilities === 'string') {
+          // Try to split by common delimiters
+          respPoints = exp.responsibilities.split(/[•\-\.\;\,]\s+/).filter(point => point.trim().length > 0);
+          if (respPoints.length <= 1) {
+            // If no good split found, split by sentences
+            respPoints = exp.responsibilities.split(/\.\s+/).filter(point => point.trim().length > 0);
+          }
+        } else if (Array.isArray(exp.responsibilities)) {
+          respPoints = exp.responsibilities;
+        }
+        
+        // Add each responsibility as a bullet point
+        respPoints.forEach(point => {
+          if (point.trim()) {
+            // Format with bullet
+            const bulletPoint = `• ${point.trim()}`;
+            // Use slightly smaller font for work experience bullet points to fit better
+            doc.setFontSize(10);
+            const wrappedLines = doc.splitTextToSize(bulletPoint, leftColumnWidth - 5);
+            
+            // First line with bullet
+            doc.text(wrappedLines[0], leftMargin, leftY);
+            leftY += lineHeight - 3;
+            
+            // Subsequent lines with proper indentation (if wrapped)
+            for (let i = 1; i < wrappedLines.length; i++) {
+              doc.text(wrappedLines[i], leftMargin + 10, leftY); // Indent continuation lines
+              leftY += lineHeight - 3;
+            }
+            // Reset font size back to normal
+            doc.setFontSize(11);
+          }
         });
       }
       
       leftY += 15; // Space between experiences
     });
+  } else {
+    // Default work experience if none provided
+    // First job
+    doc.setFont("helvetica", "bold");
+    doc.text("Business Analyst", leftMargin, leftY);
+    leftY += lineHeight;
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("GrowthPartners, Philadelphia, PA", leftMargin, leftY);
+    leftY += lineHeight;
+    
+    doc.text("Oct 2019 – present", leftMargin, leftY);
+    leftY += lineHeight + 5; // Added extra spacing after date before bullet points
+    
+    // Bullet points for first job (shortened slightly to prevent overflow)
+    const job1Points = [
+      "Collaborated with senior managers to optimize operational processes, resulting in a 23% revenue increase in 2021",
+      "Launched a client services incentive program that improved customer satisfaction by 32% during an 18-month period",
+      "Performed market research to identify opportunities for growth in underserved niches",
+      "Analyzed performance metrics to deliver reports that drive strategic decision-making"
+    ];
+    
+    job1Points.forEach(point => {
+      const bulletPoint = `• ${point}`;
+      // Use slightly smaller font for bullet points to fit better
+      doc.setFontSize(10);
+      const wrappedLines = doc.splitTextToSize(bulletPoint, leftColumnWidth - 5);
+      
+      doc.text(wrappedLines[0], leftMargin, leftY);
+      leftY += lineHeight - 3;
+      
+      for (let i = 1; i < wrappedLines.length; i++) {
+        doc.text(wrappedLines[i], leftMargin + 10, leftY);
+        leftY += lineHeight - 3;
+      }
+      // Reset font size
+      doc.setFontSize(11);
+    });
+    
+    leftY += 15;
+    
+    // Second job
+    doc.setFont("helvetica", "bold");
+    doc.text("Department Manager", leftMargin, leftY);
+    leftY += lineHeight;
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("BeScene Corp., Philadelphia, PA", leftMargin, leftY);
+    leftY += lineHeight;
+    
+    doc.text("June 2015 – Oct 2019", leftMargin, leftY);
+    leftY += lineHeight + 5; // Added extra spacing after date
+    
+    // Bullet points for second job
+    const job2Points = [
+      "Onboarded and trained new associates",
+      "Managed a team of 25 employees, serving as a mentor",
+      "Created a new employee handbook that improved team member retention during the first 90 days by 12%",
+      "Conducted a supplier study to identify vendor savings opportunities",
+      "Launched an employee incentive program that reduced call-offs by 34%"
+    ];
+    
+    job2Points.forEach(point => {
+      const bulletPoint = `• ${point}`;
+      // Use slightly smaller font for bullet points to fit better
+      doc.setFontSize(10);
+      const wrappedLines = doc.splitTextToSize(bulletPoint, leftColumnWidth - 5);
+      
+      doc.text(wrappedLines[0], leftMargin, leftY);
+      leftY += lineHeight - 3;
+      
+      for (let i = 1; i < wrappedLines.length; i++) {
+        doc.text(wrappedLines[i], leftMargin + 10, leftY);
+        leftY += lineHeight - 3;
+      }
+      // Reset font size
+      doc.setFontSize(11);
+    });
   }
 
   // -------------------------
-  // RIGHT COLUMN: Contact Info, Profile, Skills, Certifications
+  // RIGHT COLUMN: Profile, Skills, Certifications (name and contact info already added above)
   // -------------------------
-  
-  // Draw a vertical line between left and right columns
-  doc.setDrawColor(200, 200, 200); // Light gray color
-  doc.setLineWidth(1);
-  doc.line(pageWidth / 2, 40, pageWidth / 2, pageHeight - 40);
-  
-  // Contact Information with proper icons
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.setTextColor(...textColor);
-  
-  // Use a standard font with icon characters - Symbol font contains many common icons
-  const standardIcons = {
-    phone: "☏", // Phone symbol
-    email: "✉", // Envelope symbol
-    house: "⌂", // House symbol
-    web: "⊕"    // Circled plus symbol
-  };
-  
-  // Phone with proper phone icon
-  if (resume.phone) {
-    doc.setFont("symbol", "normal");
-    doc.text(standardIcons.phone, rightColumnStart - 15, rightY);
-    doc.setFont("helvetica", "normal");
-    doc.text(resume.phone, rightColumnStart, rightY);
-    rightY += 30;
-  }
-  
-  // Email with proper email icon
-  if (resume.email) {
-    doc.setFont("symbol", "normal");
-    doc.text(standardIcons.email, rightColumnStart - 15, rightY);
-    doc.setFont("helvetica", "normal");
-    doc.text(resume.email, rightColumnStart, rightY);
-    rightY += 30;
-  }
-  
-  // Address with proper house icon
-  if (resume.address) {
-    doc.setFont("symbol", "normal");
-    doc.text(standardIcons.house, rightColumnStart - 15, rightY);
-    doc.setFont("helvetica", "normal");
-    
-    const addressLines = doc.splitTextToSize(resume.address, rightColumnWidth);
-    addressLines.forEach((line, i) => {
-      doc.text(line, rightColumnStart, rightY + (i * lineHeight));
-    });
-    rightY += (addressLines.length * lineHeight) + 10;
-  }
-  
-  // LinkedIn with web icon
-  doc.setFont("symbol", "normal");
-  doc.text(standardIcons.web, rightColumnStart - 15, rightY);
-  doc.setFont("helvetica", "normal");
-  
-  const linkedinText = "LinkedIn | Portfolio";
-  doc.text(linkedinText, rightColumnStart, rightY);
-  if (resume.linkedIn) {
-    doc.setTextColor(0, 0, 255); // Blue for links
-    doc.textWithLink("LinkedIn", rightColumnStart, rightY, { url: resume.linkedIn });
-    doc.setTextColor(...textColor);
-  }
-  rightY += 40;
   
   // Profile Section
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
+  doc.setFontSize(16); // Reduced section title from 20 to 16
   doc.setTextColor(...headingColor);
   doc.text("PROFILE", rightColumnStart, rightY);
   rightY += 25;
@@ -232,12 +399,20 @@ export function generateTemplate6PDF(resume) {
       doc.text(line, rightColumnStart, rightY);
       rightY += lineHeight;
     });
+  } else {
+    // Default profile
+    const defaultProfile = "Experienced business leader with seven years of experience boosting operational efficiency in the manufacturing sector, resulting in increased profitability by 24% in one fiscal year. Confident leader, respected mentor, and strategic planner with a track record of identifying revenue-producing business opportunities.";
+    const profileLines = doc.splitTextToSize(defaultProfile, rightColumnWidth);
+    profileLines.forEach((line) => {
+      doc.text(line, rightColumnStart, rightY);
+      rightY += lineHeight;
+    });
   }
   rightY += 25;
   
   // Skills Section
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
+  doc.setFontSize(16); // Reduced section title from 20 to 16
   doc.setTextColor(...headingColor);
   doc.text("SKILLS", rightColumnStart, rightY);
   rightY += 25;
@@ -255,41 +430,78 @@ export function generateTemplate6PDF(resume) {
       doc.text(skill, rightColumnStart + 15, rightY);
       rightY += lineHeight + 2;
     });
+  } else {
+    // Default skills
+    const defaultSkills = [
+      "Complex problem-solving",
+      "Cross-functional collaboration",
+      "Organizational change",
+      "Performance management",
+      "Strategic business planning",
+      "Team leadership and motivation"
+    ];
+    
+    defaultSkills.forEach((skill) => {
+      doc.text("•", rightColumnStart, rightY);
+      doc.text(skill, rightColumnStart + 15, rightY);
+      rightY += lineHeight + 2;
+    });
   }
   rightY += 15;
   
-  // Certifications Section (if available in additionalContent)
+  // Certifications Section
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
+  doc.setFontSize(16); // Reduced section title from 20 to 16
   doc.setTextColor(...headingColor);
   doc.text("CERTIFICATIONS", rightColumnStart, rightY);
   rightY += 25;
   
+  // Only add certifications if they are provided
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   doc.setTextColor(...textColor);
   
-  // Sample certifications if none provided
-  const certifications = [
-    {
-      name: "Entry Certificate in Business Analysis",
-      organization: "International Institute of Business Analysis (IIBA)",
-      year: "2022"
-    },
-    {
-      name: "Leadership Essentials Certificate",
-      organization: "Cornell University",
-      year: "2020"
-    }
-  ];
+  // Check if certifications exist in additionalContent
+  const certifications = (resume.additionalContent && resume.additionalContent.certifications) ? 
+    resume.additionalContent.certifications : 
+    [
+      {
+        name: "Entry Certificate in Business Analysis",
+        organization: "International Institute of Business Analysis (IIBA)",
+        year: "2022"
+      },
+      {
+        name: "Leadership Essentials Certificate",
+        organization: "Cornell University",
+        year: "2020"
+      }
+    ];
   
+  // Add bullet points to certifications, similar to work experience
   certifications.forEach((cert) => {
-    doc.text(`${cert.name},`, rightColumnStart, rightY);
-    rightY += lineHeight;
-    doc.text(`${cert.organization},`, rightColumnStart, rightY);
-    rightY += lineHeight;
-    doc.text(`${cert.year}`, rightColumnStart, rightY);
-    rightY += 25;
+    // Use bullet point format
+    doc.text("•", rightColumnStart, rightY);
+    
+    // Use slightly smaller font for certification details to fit better
+    doc.setFontSize(10);
+    
+    // Format certification details
+    const certText = `${cert.name}, ${cert.organization}, ${cert.year}`;
+    const wrappedLines = doc.splitTextToSize(certText, rightColumnWidth - 20); // Reduce width for indentation
+    
+    // First line with indentation
+    doc.text(wrappedLines[0], rightColumnStart + 15, rightY);
+    rightY += lineHeight - 3;
+    
+    // Subsequent lines with proper indentation (if wrapped)
+    for (let i = 1; i < wrappedLines.length; i++) {
+      doc.text(wrappedLines[i], rightColumnStart + 15, rightY); // Keep indentation consistent
+      rightY += lineHeight - 3;
+    }
+    
+    // Reset font size back to normal
+    doc.setFontSize(11);
+    rightY += 8; // Add space between certification entries
   });
 
   return doc;
