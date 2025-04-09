@@ -41,7 +41,7 @@ export function generateTemplate6PDF(resume) {
   
   // Name on right side (split into first and last name if possible)
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(30); // Reduced name size
+  doc.setFontSize(28); // Reduced name size
   doc.setTextColor(...textColor);
   
   // Set the name to MUNEEB AHMAD
