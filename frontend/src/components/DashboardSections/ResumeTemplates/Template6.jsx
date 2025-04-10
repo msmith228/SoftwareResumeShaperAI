@@ -449,60 +449,8 @@ export function generateTemplate6PDF(resume) {
   }
   rightY += 15;
   
-  // Certifications Section
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16); // Reduced section title from 20 to 16
-  doc.setTextColor(...headingColor);
-  doc.text("CERTIFICATIONS", rightColumnStart, rightY);
-  rightY += 25;
+  // Remove certifications section entirely
   
-  // Only add certifications if they are provided
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.setTextColor(...textColor);
-  
-  // Check if certifications exist in additionalContent
-  const certifications = (resume.additionalContent && resume.additionalContent.certifications) ? 
-    resume.additionalContent.certifications : 
-    [
-      {
-        name: "Entry Certificate in Business Analysis",
-        organization: "International Institute of Business Analysis (IIBA)",
-        year: "2022"
-      },
-      {
-        name: "Leadership Essentials Certificate",
-        organization: "Cornell University",
-        year: "2020"
-      }
-    ];
-  
-  // Add bullet points to certifications, similar to work experience
-  certifications.forEach((cert) => {
-    // Use bullet point format
-    doc.text("•", rightColumnStart, rightY);
-    
-    // Use slightly smaller font for certification details to fit better
-    doc.setFontSize(10);
-    
-    // Format certification details
-    const certText = `${cert.name}, ${cert.organization}, ${cert.year}`;
-    const wrappedLines = doc.splitTextToSize(certText, rightColumnWidth - 20); // Reduce width for indentation
-    
-    // First line with indentation
-    doc.text(wrappedLines[0], rightColumnStart + 15, rightY);
-    rightY += lineHeight - 3;
-    
-    // Subsequent lines with proper indentation (if wrapped)
-    for (let i = 1; i < wrappedLines.length; i++) {
-      doc.text(wrappedLines[i], rightColumnStart + 15, rightY); // Keep indentation consistent
-      rightY += lineHeight - 3;
-    }
-    
-    // Reset font size back to normal
-    doc.setFontSize(11);
-    rightY += 8; // Add space between certification entries
-  });
-
+  // Save the PDF
   return doc;
 }

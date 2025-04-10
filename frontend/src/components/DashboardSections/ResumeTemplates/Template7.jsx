@@ -3,6 +3,7 @@
 import { jsPDF } from "jspdf";
 
 export function generateTemplate7PDF(resume) {
+  console.log("resume", resume);
   const doc = new jsPDF("portrait", "pt", "letter");
   const pageWidth = doc.internal.pageSize.getWidth();
   // const pageHeight = doc.internal.pageSize.getHeight();
@@ -242,39 +243,6 @@ export function generateTemplate7PDF(resume) {
   }
 
   // -------------------------
-  // TECHNICAL SKILLS
-  // -------------------------
-  doc.setDrawColor(...highlightColor);
-  doc.setLineWidth(2);
-  doc.line(marginLeft, currentY, pageWidth - marginLeft, currentY);
-  currentY += sectionGap;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(...headingColor);
-  doc.text("TECHNICAL SKILLS", marginLeft, currentY);
-  currentY += 20;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(...bodyTextColor);
-
-  const technicalSkills = resume.technicalSkills || [
-    "BankWare",
-    "Cash-handling",
-    "Federal financial regulatory compliance",
-    "Finastra",
-    "Transaction processing"
-  ];
-  technicalSkills.forEach((skill) => {
-    doc.setFillColor(...bulletColor);
-    doc.circle(marginLeft, currentY - 3, 2, "F");
-    doc.text(skill, marginLeft + 10, currentY);
-    currentY += lineHeight;
-  });
-  currentY += 15;
-
-  // -------------------------
   // PROFESSIONAL SKILLS
   // -------------------------
   doc.setDrawColor(...highlightColor);
@@ -292,14 +260,7 @@ export function generateTemplate7PDF(resume) {
   doc.setFontSize(10);
   doc.setTextColor(...bodyTextColor);
 
-  const professionalSkills = resume.professionalSkills || [
-    "Cross-selling",
-    "Cultural competency",
-    "Customer confidentiality",
-    "Customer service",
-    "Detail oriented"
-  ];
-  professionalSkills.forEach((skill) => {
+  resume.skills.forEach((skill) => {
     doc.setFillColor(...bulletColor);
     doc.circle(marginLeft, currentY - 3, 2, "F");
     doc.text(skill, marginLeft + 10, currentY);
