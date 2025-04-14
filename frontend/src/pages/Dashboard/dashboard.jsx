@@ -21,7 +21,7 @@ import Dash from "@/components/DashboardSections/Dash";
 import ResumeBuilder from "@/components/DashboardSections/ResumeBuilder";
 import CoverLetter from "@/components/DashboardSections/CoverLetter";
 import CreateResume from "@/components/DashboardSections/CreateResume";
-import { Minus } from "lucide-react";
+import { Minus, Bell, Search } from "lucide-react";
 import Settings from "@/components/DashboardSections/Settings";
 import CreateCover from "@/components/DashboardSections/CreateCover";
 
@@ -80,7 +80,6 @@ const Dashboard = () => {
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    // Listen for authentication state changes
     const unsubscribe = auth.onAuthStateChanged((currentUser) => {
       if (currentUser) {
         setUser({
@@ -90,7 +89,7 @@ const Dashboard = () => {
         });
       } else {
         setUser(null);
-        navigate("/login"); // Redirect to login if no user is found
+        navigate("/login");
       }
     });
 
@@ -102,30 +101,43 @@ const Dashboard = () => {
     navigate("/");
   };
 
-   // Conditionally render the main content based on the activeSection.
+  const handleSectionChange = (section) => {
+    setActiveSection(section);
+  };
+
+  // Conditionally render the main content based on the activeSection.
   let mainContent;
   switch (activeSection) {
     case "Dashboard":
       mainContent = <DashContent />;
       break;
-      case "Resume Builder":
-        case "Resumes":
-          mainContent = <ResumeBuilderContent setActiveSection={setActiveSection} />; // Pass setActiveSection
-          break;        
-        case "Create New Resume":
-          mainContent = <CreateResumeContent />; 
-          break;
-          case "Cover Letter Builder":
-            case "Cover Letters":
-              mainContent = <CoverBuilderContent setActiveSection={setActiveSection} />;
-              break;
-            
-    case "Create New Letter":
-      mainContent = <CreateCoverContent />;
+    case "Resume Builder":
+      mainContent = <ResumeBuilderContent setActiveSection={handleSectionChange} />;
       break;
-      case "Settings":
-        mainContent = <Settings email={user?.email} />; // Pass user.email properly
-        break;
+    case "My Resumes":
+      mainContent = <ResumeBuilderContent setActiveSection={handleSectionChange} />;
+      break;
+    case "Create New":
+      mainContent = <CreateResumeContent />;
+      break;
+    case "Templates":
+      mainContent = <ResumeBuilderContent setActiveSection={handleSectionChange} />;
+      break;
+    case "Cover Letters":
+      mainContent = <CoverBuilderContent setActiveSection={handleSectionChange} />;
+      break;
+    case "My Letters":
+      mainContent = <CoverBuilderContent setActiveSection={handleSectionChange} />;
+      break;
+    case "Recent":
+      mainContent = <CoverBuilderContent setActiveSection={handleSectionChange} />;
+      break;
+    case "Profile":
+      mainContent = <SettingsContent />;
+      break;
+    case "Settings":
+      mainContent = <SettingsContent />;
+      break;
     default:
       mainContent = <DashContent />;
   }
@@ -133,58 +145,74 @@ const Dashboard = () => {
   let parentItem;
   let subItem;
 
-  // If your activeSection is "Resumes" or "Create New Resume", treat "Resume Builder" as the parent.
-  if (activeSection === "Resumes" || activeSection === "Create New Resume") {
+  // Determine parent and sub items based on active section
+  if (["My Resumes", "Create New", "Templates"].includes(activeSection)) {
     parentItem = "Resume Builder";
     subItem = activeSection;
-  } 
-  else if ( activeSection === "Cover Letters" || activeSection === "Create New Letter") {
-    parentItem = "Cover Letter Builder";
+  } else if (["My Letters", "Create New", "Recent"].includes(activeSection)) {
+    parentItem = "Cover Letters";
     subItem = activeSection;
-  } 
-  else {
-    // For Dashboard, Settings, etc. - no second level
+  } else {
     parentItem = activeSection;
     subItem = null;
   }
 
-
   return (
     <SidebarProvider>
-    <AppSidebar onSectionChange={setActiveSection} activeSection={activeSection}/>
+      <AppSidebar onSectionChange={handleSectionChange} activeSection={activeSection} />
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-2 bg-white/80 backdrop-blur-lg border-b border-gray-100/50">
+          <div className="flex items-center gap-4 px-4">
+            <SidebarTrigger className="p-2 rounded-lg hover:bg-gray-100/50 transition-colors" />
+            <div className="flex items-center gap-2">
+              <Breadcrumb>
+                <BreadcrumbList>
+                  <BreadcrumbItem className="hidden md:block">
+                    <BreadcrumbLink 
+                      className="text-gray-900 font-medium hover:text-primary transition-colors"
+                      onClick={() => handleSectionChange(parentItem)}
+                    >
+                      {parentItem}
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  {subItem && (
+                    <>
+                      <BreadcrumbSeparator className="hidden md:block" />
+                      <BreadcrumbItem>
+                        <BreadcrumbPage className="text-gray-600 font-medium">
+                          {subItem}
+                        </BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </>
+                  )}
+                </BreadcrumbList>
+              </Breadcrumb>
+            </div>
+          </div>
 
+          <div className="flex items-center gap-2 px-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search..."
+                className="h-9 w-64 rounded-lg border border-gray-100/50 bg-gray-50/50 pl-9 pr-4 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/20 transition-all"
+              />
+            </div>
+            <button className="p-2 rounded-lg hover:bg-gray-100/50 transition-colors">
+              <Bell className="h-5 w-5 text-gray-600" />
+            </button>
+            {user && <NavUser user={user} onLogout={logout} />}
+          </div>
+        </header>
 
-    <SidebarInset>
-      <header className="flex h-16 shrink-0 items-center justify-between gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
-        <div className="flex items-center gap-2 px-4">
-          <SidebarTrigger className="-ml-1 text-primary" />
-          <Minus className="rotate-90 text-primary"/>
-          {/* <Separator orientation="vertical" className="mr-2 h-4" /> */}
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem className="hidden md:block text-primary text-lg font-plight">
-                <BreadcrumbLink>
-                {parentItem}
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden md:block" />
-                <BreadcrumbItem>
-                  <BreadcrumbPage className="font-plight">{subItem}</BreadcrumbPage>
-                </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
-
-        <div className="px-4">
-          {user && <NavUser user={user} onLogout={logout} />}
-        </div>
-      </header>
-
-      <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-        {mainContent}
-      </div>
-    </SidebarInset>
-  </SidebarProvider>
+        <main className="flex-1 overflow-auto">
+          <div className="container mx-auto p-6">
+            {mainContent}
+          </div>
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
   );
 };
 

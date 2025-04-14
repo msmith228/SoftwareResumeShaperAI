@@ -1,10 +1,21 @@
 import * as React from "react"
 import {
-  GalleryVerticalEnd,
-  FilePen,
-  FileUser,
   LayoutDashboard,
+  FileText,
+  FileEdit,
   Settings2,
+  PlusCircle,
+  Sparkles,
+  Briefcase,
+  UserCircle,
+  Bell,
+  Search,
+  ChevronRight,
+  ChevronDown,
+  FolderKanban,
+  FileSpreadsheet,
+  FileCheck,
+  FileClock,
 } from "lucide-react"
 import { NavMain } from "@/components/nav-main"
 import { TeamSwitcher } from "@/components/team-switcher"
@@ -26,7 +37,7 @@ const data = {
   teams: [
     {
       name: "Acme Inc",
-      logo: GalleryVerticalEnd,
+      logo: Briefcase,
       plan: "Enterprise",
     },
   ],
@@ -40,32 +51,51 @@ const data = {
     {
       title: "Resume Builder",
       url: "#",
-      icon: FileUser,
+      icon: FileText,
       items: [
         {
-          title: "Resumes",
+          title: "My Resumes",
           url: "#",
+          icon: FileSpreadsheet,
         },
         {
-          title: "Create New Resume",
+          title: "Create New",
           url: "#",
+          icon: PlusCircle,
+        },
+        {
+          title: "Templates",
+          url: "#",
+          icon: FolderKanban,
         },
       ],
     },
     {
-      title: "Cover Letter Builder",
+      title: "Cover Letters",
       url: "#",
-      icon: FilePen,
+      icon: FileEdit,
       items: [
         {
-          title: "Cover Letters",
+          title: "My Letters",
           url: "#",
+          icon: FileCheck,
         },
         {
-          title: "Create New Letter",
+          title: "Create New",
           url: "#",
+          icon: PlusCircle,
+        },
+        {
+          title: "Recent",
+          url: "#",
+          icon: FileClock,
         },
       ],
+    },
+    {
+      title: "Profile",
+      url: "#",
+      icon: UserCircle,
     },
     {
       title: "Settings",
@@ -75,22 +105,44 @@ const data = {
   ]
 }
 
-export function AppSidebar({ onSectionChange, ...props
-}) {
-
+export function AppSidebar({ onSectionChange, ...props }) {
   return (
-    (<Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="bg-white">
-      <TeamSwitcher teams={data.teams} />
+    <Sidebar 
+      collapsible="icon" 
+      className="bg-white/90 backdrop-blur-lg border-r border-gray-100/50 shadow-sm"
+      {...props}
+    >
+      <SidebarHeader className="bg-transparent border-b border-gray-100/50">
+        <div className="flex items-center justify-between px-4 py-3">
+          <TeamSwitcher teams={data.teams} />
+          <div className="flex items-center gap-2">
+            <button className="p-2 rounded-lg hover:bg-gray-100/50 transition-colors">
+              <Search className="h-5 w-5 text-gray-600" />
+            </button>
+            <button className="p-2 rounded-lg hover:bg-gray-100/50 transition-colors">
+              <Bell className="h-5 w-5 text-gray-600" />
+            </button>
+          </div>
+        </div>
       </SidebarHeader>
-      <SidebarContent className="bg-white">
-        <NavMain items={data.navMain} onSectionChange={onSectionChange}/>
-        {/* <NavProjects projects={data.projects} /> */}
+      <SidebarContent className="bg-transparent">
+        <div className="space-y-1 px-2">
+          <NavMain items={data.navMain} onSectionChange={onSectionChange} />
+        </div>
       </SidebarContent>
-      {/* <SidebarFooter>
-        <NavUser user={data.user} />
-      </SidebarFooter> */}
-      <SidebarRail />
-    </Sidebar>)
+      <SidebarFooter className="bg-transparent border-t border-gray-100/50">
+        <div className="p-4 space-y-2">
+          <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors">
+            <PlusCircle className="h-5 w-5" />
+            <span className="font-medium">New Project</span>
+          </button>
+          <button className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-primary/10 to-primary/5 text-primary rounded-lg hover:from-primary/20 hover:to-primary/10 transition-colors">
+            <Sparkles className="h-5 w-5" />
+            <span className="font-medium">Upgrade to Pro</span>
+          </button>
+        </div>
+      </SidebarFooter>
+      <SidebarRail className="bg-transparent" />
+    </Sidebar>
   );
 }

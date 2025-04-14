@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ChevronDown } from "lucide-react";
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -16,49 +16,69 @@ import {
   SidebarMenuSubButton,
 } from "@/components/ui/sidebar";
 
-export function NavMain({ items, onSectionChange, activeSection }) { // ✅ Accept activeSection
+export function NavMain({ items, onSectionChange, activeSection }) {
   return (
     <SidebarGroup>
       <SidebarMenu>
         {items.map((item) => {
-          const isActive = activeSection === item.title; // ✅ Check if item is active
+          const isActive = activeSection === item.title;
+          const hasActiveSubItem = item.items?.some(subItem => activeSection === subItem.title);
+          const isSubItemActive = item.items?.some(subItem => activeSection === subItem.title);
 
           return (
             <Collapsible
               key={item.title}
               asChild
-              defaultOpen={item.isActive}
+              defaultOpen={item.isActive || hasActiveSubItem}
               className="group/collapsible"
             >
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
                   <SidebarMenuButton
                     tooltip={item.title}
-                    className={`text-sm font-plight transition-all rounded-md 
+                    className={`text-sm font-medium transition-all duration-200 rounded-lg px-3 py-2.5
                       ${
-                        isActive
-                          ? "bg-primary text-white" // ✅ Active styles
-                          : "text-primary hover:bg-secondary"
+                        isActive || isSubItemActive
+                          ? "bg-primary/10 text-primary shadow-sm"
+                          : "text-gray-600 hover:bg-gray-100/50 hover:text-gray-900"
                       }`}
-                    onClick={() => onSectionChange(item.title)} // ✅ Update active section
+                    onClick={() => !item.items && onSectionChange(item.title)}
                   >
-                    {item.icon && <item.icon className="text-primary" />}
-                    <span>{item.title}</span>
+                    {item.icon && (
+                      <item.icon className={`size-5 ${(isActive || isSubItemActive) ? 'text-primary' : 'text-gray-500'}`} />
+                    )}
+                    <span className="ml-2">{item.title}</span>
+                    {item.items && (
+                      <ChevronDown 
+                        className={`ml-auto size-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180 ${
+                          (isActive || isSubItemActive) ? 'text-primary' : 'text-gray-400'
+                        }`} 
+                      />
+                    )}
                   </SidebarMenuButton>
                 </CollapsibleTrigger>
 
                 {item.items && (
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
+                  <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+                    <SidebarMenuSub className="mt-1 space-y-1 pl-4">
                       {item.items.map((subItem) => (
                         <SidebarMenuSubItem key={subItem.title}>
                           <SidebarMenuSubButton asChild>
                             <button
-                              className={`w-full text-left px-4 py-2 text-sm font-plight rounded-md
-                                ${activeSection === subItem.title ? "bg-gray-300" : "hover:bg-gray-100"}`}
+                              className={`w-full flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200
+                                ${
+                                  activeSection === subItem.title
+                                    ? "bg-primary/10 text-primary shadow-sm"
+                                    : "text-gray-600 hover:bg-gray-100/50 hover:text-gray-900"
+                                }`}
                               onClick={() => onSectionChange(subItem.title)}
                             >
-                              {subItem.title}
+                              {subItem.icon && (
+                                <subItem.icon className={`size-4 ${
+                                  activeSection === subItem.title ? 'text-primary' : 'text-gray-500'
+                                }`} />
+                              )}
+                              <span>{subItem.title}</span>
                             </button>
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>
@@ -66,7 +86,6 @@ export function NavMain({ items, onSectionChange, activeSection }) { // ✅ Acce
                     </SidebarMenuSub>
                   </CollapsibleContent>
                 )}
-
               </SidebarMenuItem>
             </Collapsible>
           );

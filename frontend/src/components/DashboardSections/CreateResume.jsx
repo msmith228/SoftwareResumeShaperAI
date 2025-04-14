@@ -19,6 +19,8 @@ import temp5 from "../../assets/images/temp.webp";
 import temp6 from "../../assets/images/temp6.webp";
 import temp7 from "../../assets/images/temp7.webp";
 
+import ModernInput from "../ModernInput";
+
 // Yup schema for Personal Information (Step 1)
 const personalInfoSchema = yup.object().shape({
   name: yup
@@ -288,62 +290,82 @@ const ResumeBuilder = () => {
     setLoading(true);
     setErrorMessage("");
 
+    // Create a base resume with the user's existing data
+    const baseResume = { ...resume };
+    
+    // If resume fields are empty, add placeholder data for better AI generation
+    if (!baseResume.name) baseResume.name = "John Smith";
+    
+    // If work experience is empty or has no content, add a sample position
+    if (baseResume.workExperience.length === 0 || 
+        (baseResume.workExperience.length === 1 && 
+         !baseResume.workExperience[0].jobTitle && 
+         !baseResume.workExperience[0].company)) {
+      baseResume.workExperience = [{
+        jobTitle: "Entry-Level Position",
+        company: "Company Name",
+        startDate: "2023",
+        endDate: "Present",
+        responsibilities: "Seeking first professional role"
+      }];
+    }
+    
+    // If education is empty or has no content, add a sample education
+    if (baseResume.education.length === 0 ||
+        (baseResume.education.length === 1 && 
+         !baseResume.education[0].school && 
+         !baseResume.education[0].degree)) {
+      baseResume.education = [{
+        school: "University Name",
+        degree: "Bachelor's Degree",
+        graduationYear: "2023"
+      }];
+    }
+
     // Optimized prompt instructing Gemini to rework the entire resume.
     const prompt = `
       You are an expert resume optimizer.
       Given the following resume details:
-      - Name: ${resume.name}
-      - Work Experience: ${JSON.stringify(resume.workExperience.map(exp => ({
+      - Name: ${baseResume.name}
+      - Work Experience: ${JSON.stringify(baseResume.workExperience.map(exp => ({
         ...exp,
         // Combine start and end dates for the prompt
         duration: `${exp.startDate} - ${exp.endDate}`,
       })))}
-      - Education: ${JSON.stringify(resume.education)}
-      - Additional Content: ${JSON.stringify(resume.additionalContent)}
-      - Current Summary: ${resume.summary}
-      - Current Skills: ${JSON.stringify(resume.skills)}
+      - Education: ${JSON.stringify(baseResume.education)}
+      - Additional Content: ${JSON.stringify(baseResume.additionalContent)}
+      - Current Summary: ${baseResume.summary || "No summary provided"}
+      - Current Skills: ${JSON.stringify(baseResume.skills.length > 0 ? baseResume.skills : ["No skills provided"])}
       
-      Please optimize and update this resume.
+      Please optimize and create a complete resume.
       Return a valid JSON object with exactly four keys:
         "summary": A concise, professional summary that highlights the candidate's strengths and achievements.
-        "skills": An array of up to 5 refined skills.
-        "workExperience": An array of optimized work experience entries, ensuring the most recent experience is at the top.Include 5 responsibilities for each job.
-        "education": An array of optimized education entries.convert Degrees to extended format.EX: BSc IT to BSc in Information Technology.
+        "skills": An array of 5 key skills relevant to their background or desired position.
+        "workExperience": An array of work experience entries with detailed responsibilities for each job. If they're entry-level, create suitable starter positions with realistic responsibilities.
+        "education": An array of education entries with schools and degrees. Convert abbreviations to extended format (e.g., BSc IT to BSc in Information Technology).
       
       Do not include any markdown or extra text.
-      Example output:
+      
+      Example output format:
       {
         "summary": "A highly skilled professional with expertise in software development and project management.",
         "skills": ["JavaScript", "React", "Node.js", "Agile", "Leadership"],
         "workExperience": [
-      {
-        "jobTitle": "Senior Software Engineer",
-        "company": "Google",
-        "duration": "2018 - Present",
-        "responsibilities": [
-          "Led a team of engineers to build innovative products.",
-          "Developed scalable applications.",
-          "Managed project budgets.",
-          "Mentored new hires.",
-          "Improved code quality."
-        ]
-      },
-      {
-        "jobTitle": "Software Engineer",
-        "company": "Facebook",
-        "duration": "2015 - 2018",
-        "responsibilities": [
-          "Developed scalable applications.",
-          "Collaborated on cross-functional projects.",
-          "Wrote unit tests.",
-          "Optimized performance.",
-          "Participated in design discussions."
-        ]
-      }
-    ],
+          {
+            "jobTitle": "Senior Software Engineer",
+            "company": "Google",
+            "duration": "2018 - Present",
+            "responsibilities": [
+              "Led a team of engineers to build innovative products.",
+              "Developed scalable applications.",
+              "Managed project budgets.",
+              "Mentored new hires.",
+              "Improved code quality."
+            ]
+          }
+        ],
         "education": [
-          { "school": "Stanford University", "degree": "Computer Science", "graduationYear": "2015" },
-          { "school": "Harvard Business School", "degree": "MBA", "graduationYear": "2018" }
+          { "school": "Stanford University", "degree": "Bachelor of Science in Computer Science", "graduationYear": "2015" }
         ]
       }
     `;
@@ -414,10 +436,22 @@ const ResumeBuilder = () => {
       return exp;
     });
 
+    // Process skills - ensure it's always an array when saving to main resume
+    let processedSkills = editableAiResume.skills;
+    if (typeof processedSkills === 'string') {
+      // Split by comma and trim whitespace, then filter out any empty items
+      processedSkills = processedSkills.split(',')
+        .map(skill => skill.trim())
+        .filter(Boolean);
+    } else if (!Array.isArray(processedSkills)) {
+      // Default to empty array if it's neither string nor array
+      processedSkills = [];
+    }
+
     setResume((prev) => ({
       ...prev,
       summary: editableAiResume.summary || prev.summary,
-      skills: editableAiResume.skills || prev.skills,
+      skills: processedSkills || prev.skills,
       workExperience: processedWorkExperience || prev.workExperience,
       education: editableAiResume.education || prev.education,
     }));
@@ -529,121 +563,176 @@ const ResumeBuilder = () => {
     switch (step) {
       case 1:
         return (
-          <div className="font-pregular">
-            <h3 className="text-xl text-primary font-pextralight mb-4">Step 1: Personal Information</h3>
-            <label className="block font-plight mb-1">Full Name</label>
-            <input
-              type="text"
-              placeholder="John Doe"
-              className="input input-bordered w-full mb-3 border p-1"
-              value={resume.name}
-              onChange={(e) => setResume({ ...resume, name: e.target.value })}
-            />
-            {fieldErrors.name && <div className="text-red-500 text-sm mb-2">{fieldErrors.name}</div>}
-            <label className="block font-plight mb-1">Phone Number</label>
-            <input
-              type="text"
-              placeholder="+1 123-456-7890"
-              className="input input-bordered w-full mb-3 border p-1"
-              value={resume.phone}
-              onChange={(e) => setResume({ ...resume, phone: e.target.value })}
-            />
-            {fieldErrors.phone && <div className="text-red-500 text-sm mb-2">{fieldErrors.phone}</div>}
-            <label className="block font-plight mb-1">Email</label>
-            <input
-              type="email"
-              placeholder="email@example.com"
-              className="input input-bordered w-full mb-3 border p-1"
-              value={resume.email}
-              onChange={(e) => setResume({ ...resume, email: e.target.value })}
-            />
-            {fieldErrors.email && <div className="text-red-500 text-sm mb-2">{fieldErrors.email}</div>}
-            <label className="block font-plight mb-1">Address</label>
-            <input
-              type="text"
-              placeholder="123 Main St, City, State, ZIP"
-              className="input input-bordered w-full mb-3 border p-1"
-              value={resume.address}
-              onChange={(e) => setResume({ ...resume, address: e.target.value })}
-            />
-            {fieldErrors.address && <div className="text-red-500 text-sm mb-2">{fieldErrors.address}</div>}
-            <label className="block font-plight mb-1">LinkedIn URL</label>
-            <input
-              type="text"
-              placeholder="https://www.linkedin.com/in/username"
-              className="input input-bordered w-full mb-3 border p-1"
-              value={resume.linkedIn}
-              onChange={(e) => setResume({ ...resume, linkedIn: e.target.value })}
-            />
-            {fieldErrors.linkedIn && <div className="text-red-500 text-sm mb-2">{fieldErrors.linkedIn}</div>}
-            <label className="block font-plight mb-1">Profile Picture (optional)</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              className="bg-primary text-white p-2 items-center rounded-full text-sm hover:text-tertiary cursor-pointer"
-            />
-            {photoFileName && (
-              <p className="mt-2 text-sm text-gray-700">Selected file: {photoFileName}</p>
-            )}
-            {photoDataUrl && (
-              <div className="mb-3">
-                <p className="text-sm text-gray-600">Preview:</p>
-                <img
-                  src={photoDataUrl}
-                  alt="Profile Preview"
-                  className="w-24 h-24 object-cover rounded-full"
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-5 pb-2 border-b">Step 1: Personal Information</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
+              <ModernInput
+                label="Full Name"
+                placeholder="John Doe"
+                value={resume.name}
+                onChange={(e) => setResume({ ...resume, name: e.target.value })}
+                error={fieldErrors.name}
+              />
+              <ModernInput
+                label="Phone Number"
+                placeholder="+1 123-456-7890"
+                value={resume.phone}
+                onChange={(e) => setResume({ ...resume, phone: e.target.value })}
+                error={fieldErrors.phone}
+              />
+              <ModernInput
+                label="Email"
+                placeholder="email@example.com"
+                value={resume.email}
+                onChange={(e) => setResume({ ...resume, email: e.target.value })}
+                error={fieldErrors.email}
+              />
+              <ModernInput
+                label="LinkedIn URL"
+                placeholder="https://www.linkedin.com/in/username"
+                value={resume.linkedIn}
+                onChange={(e) => setResume({ ...resume, linkedIn: e.target.value })}
+                error={fieldErrors.linkedIn}
+              />
+              <div className="md:col-span-2">
+                <ModernInput
+                  label="Address"
+                  placeholder="123 Main St, City, State, ZIP"
+                  value={resume.address}
+                  onChange={(e) => setResume({ ...resume, address: e.target.value })}
+                  error={fieldErrors.address}
                 />
-                <button
-                  onClick={handleCancelPhoto}
-                  className="mt-2 px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600"
-                >
-                  Cancel
-                </button>
               </div>
-            )}
+            </div>
+            
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Profile Picture (optional)</label>
+              <div className="flex items-center gap-4">
+                <label className="cursor-pointer flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md bg-white hover:bg-gray-50 transition">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="sr-only"
+                  />
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-500" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
+                  </svg>
+                  <span>Upload Image</span>
+                </label>
+                
+                {photoDataUrl && (
+                  <div className="flex items-center gap-4">
+                    <div className="relative">
+                      <img
+                        src={photoDataUrl}
+                        alt="Profile Preview"
+                        className="w-16 h-16 object-cover rounded-md border border-gray-200"
+                      />
+                      <button
+                        onClick={handleCancelPhoto}
+                        className="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-sm border border-gray-200"
+                        aria-label="Remove photo"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-gray-500" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                    </div>
+                    {photoFileName && (
+                      <span className="text-sm text-gray-500 truncate max-w-[180px]">{photoFileName}</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         );
       case 2:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-pextralight mb-1">Step 2: Work Experience</h3>
-            <p className="text-sm text-gray-600 mb-5">
-              Please keep your <strong>latest experience at the top</strong>.
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 2: Work Experience</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Enter your work history, keeping your most recent position at the top.
             </p>
+            
             {resume.workExperience.map((exp, index) => (
-              <div key={index} className="mb-4 border p-2 rounded-xl">
-                <label className="block font-plight mb-1">Job Title</label>
-                <input
-                  type="text"
-                  placeholder="Software Engineer"
-                  className="input input-bordered w-full mb-3 border p-1"
-                  value={exp.jobTitle}
-                  onChange={(e) => {
-                    const newWorkExp = [...resume.workExperience];
-                    newWorkExp[index].jobTitle = e.target.value;
-                    setResume({ ...resume, workExperience: newWorkExp });
-                  }}
-                />
-                <label className="block font-plight mb-1">Company</label>
-                <input
-                  type="text"
-                  placeholder="Company Name"
-                  className="input input-bordered w-full mb-3 border p-1"
-                  value={exp.company}
-                  onChange={(e) => {
-                    const newWorkExp = [...resume.workExperience];
-                    newWorkExp[index].company = e.target.value;
-                    setResume({ ...resume, workExperience: newWorkExp });
-                  }}
-                />
-                <div className="grid grid-cols-2 gap-3">
+              <div key={index} className="mb-6 p-4 bg-white rounded-md shadow-sm">
+                <div className="flex justify-between items-center mb-3">
+                  <h4 className="font-medium text-gray-700">Position {index + 1}</h4>
+                  <div className="flex items-center gap-2">
+                    {index > 0 && (
+                      <button 
+                        className="p-1.5 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors" 
+                        onClick={() => moveWorkExpUp(index)}
+                        aria-label="Move up"
+                      >
+                        <ArrowUp className="w-4 h-4 text-gray-600" />
+                      </button>
+                    )}
+                    {index < resume.workExperience.length - 1 && (
+                      <button 
+                        className="p-1.5 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors" 
+                        onClick={() => moveWorkExpDown(index)}
+                        aria-label="Move down"
+                      >
+                        <ArrowDown className="w-4 h-4 text-gray-600" />
+                      </button>
+                    )}
+                    {resume.workExperience.length > 1 && (
+                      <button
+                        className="p-1.5 rounded-md bg-red-50 hover:bg-red-100 transition-colors text-red-500"
+                        onClick={() => {
+                          const newWorkExp = resume.workExperience.filter((_, i) => i !== index);
+                          setResume({ ...resume, workExperience: newWorkExp });
+                        }}
+                        aria-label="Remove"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-plight mb-1">Start Date</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Job Title</label>
+                    <input
+                      type="text"
+                      placeholder="Software Engineer"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+                      value={exp.jobTitle}
+                      onChange={(e) => {
+                        const newWorkExp = [...resume.workExperience];
+                        newWorkExp[index].jobTitle = e.target.value;
+                        setResume({ ...resume, workExperience: newWorkExp });
+                      }}
+                    />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Company</label>
+                    <input
+                      type="text"
+                      placeholder="Company Name"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+                      value={exp.company}
+                      onChange={(e) => {
+                        const newWorkExp = [...resume.workExperience];
+                        newWorkExp[index].company = e.target.value;
+                        setResume({ ...resume, workExperience: newWorkExp });
+                      }}
+                    />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
                     <input
                       type="text"
                       placeholder="e.g., Jan 2020"
-                      className="input input-bordered w-full mb-3 border p-1"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
                       value={exp.startDate}
                       onChange={(e) => {
                         const newWorkExp = [...resume.workExperience];
@@ -652,12 +741,13 @@ const ResumeBuilder = () => {
                       }}
                     />
                   </div>
+                  
                   <div>
-                    <label className="block font-plight mb-1">End Date</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
                     <input
                       type="text"
                       placeholder="e.g., Present or Dec 2023"
-                      className="input input-bordered w-full mb-3 border p-1"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
                       value={exp.endDate}
                       onChange={(e) => {
                         const newWorkExp = [...resume.workExperience];
@@ -666,47 +756,52 @@ const ResumeBuilder = () => {
                       }}
                     />
                   </div>
-                </div>
-                <label className="block font-plight mb-1">Responsibilities</label>
-                <textarea
-                  placeholder="List your responsibilities"
-                  className="textarea textarea-bordered w-full mb-3 border p-1"
-                  value={exp.responsibilities}
-                  onChange={(e) => {
-                    const newWorkExp = [...resume.workExperience];
-                    newWorkExp[index].responsibilities = e.target.value;
-                    setResume({ ...resume, workExperience: newWorkExp });
-                  }}
-                />
-                <div className="flex items-center space-x-2 mt-2 justify-between">
-                  <div className="flex items-center space-x-2">
-                    {index > 0 && (
-                      <button className="bg-primary text-white p-2 items-center rounded-full text-sm hover:text-tertiary cursor-pointer" onClick={() => moveWorkExpUp(index)}>
-                        <ArrowUp className="w-4 h-4" />
-                      </button>
-                    )}
-                    {index < resume.workExperience.length - 1 && (
-                      <button className="bg-primary text-white p-2 items-center rounded-full text-sm hover:text-tertiary cursor-pointer" onClick={() => moveWorkExpDown(index)}>
-                        <ArrowDown className="w-4 h-4" />
-                      </button>
+                  
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Responsibilities</label>
+                    {exp.responsibilities && Array.isArray(exp.responsibilities) ? (
+                      <div className="space-y-2">
+                        {exp.responsibilities.map((resp, respIndex) => (
+                          <div key={respIndex} className="flex items-center gap-2">
+                            <span className="text-xs text-gray-500 min-w-[20px]">{respIndex + 1}.</span>
+                            <input
+                              type="text"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                              value={resp}
+                              onChange={(e) => {
+                                const newExp = [...resume.workExperience];
+                                newExp[index].responsibilities[respIndex] = e.target.value;
+                                setResume({
+                                  ...resume,
+                                  workExperience: newExp
+                                });
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <textarea
+                        className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                        rows="3"
+                        value={exp.responsibilities || ""}
+                        onChange={(e) => {
+                          const newExp = [...resume.workExperience];
+                          newExp[index].responsibilities = e.target.value;
+                          setResume({
+                            ...resume,
+                            workExperience: newExp
+                          });
+                        }}
+                      />
                     )}
                   </div>
-                  {resume.workExperience.length > 1 && (
-                    <button
-                      className="text-sm text-red-500 cursor-pointer px-2"
-                      onClick={() => {
-                        const newWorkExp = resume.workExperience.filter((_, i) => i !== index);
-                        setResume({ ...resume, workExperience: newWorkExp });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
                 </div>
               </div>
             ))}
+            
             <button
-              className="btn btn-secondary btn-sm flex gap-1 bg-primary text-white p-2 items-center rounded-3xl px-3 pr-4 text-sm hover:text-tertiary cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors"
               onClick={() =>
                 setResume({
                   ...resume,
@@ -718,84 +813,109 @@ const ResumeBuilder = () => {
               }
             >
               <Plus className="w-4 h-4" />
-              Work Experience
+              <span>Add Position</span>
             </button>
           </div>
         );
       case 3:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-pextralight mb-1">Step 3: Education</h3>
-            <p className="text-sm text-gray-600 mb-5">
-              Please keep your <strong>latest education at the top</strong>.
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 3: Education</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Enter your educational background, starting with your most recent degree.
             </p>
+            
             {resume.education.map((edu, index) => (
-              <div key={index} className="mb-4 border p-2 rounded">
-                <label className="block font-plight mb-1">School</label>
-                <input
-                  type="text"
-                  placeholder="School Name"
-                  className="input input-bordered w-full mb-3 border p-1"
-                  value={edu.school}
-                  onChange={(e) => {
-                    const newEdu = [...resume.education];
-                    newEdu[index].school = e.target.value;
-                    setResume({ ...resume, education: newEdu });
-                  }}
-                />
-                <label className="block font-plight mb-1">Degree</label>
-                <input
-                  type="text"
-                  placeholder="Degree"
-                  className="input input-bordered w-full mb-3 border p-1"
-                  value={edu.degree}
-                  onChange={(e) => {
-                    const newEdu = [...resume.education];
-                    newEdu[index].degree = e.target.value;
-                    setResume({ ...resume, education: newEdu });
-                  }}
-                />
-                <label className="block font-plight mb-1">Year of Graduation</label>
-                <input
-                  type="text"
-                  placeholder="e.g., 2023"
-                  className="input input-bordered w-full mb-3 border p-1"
-                  value={edu.graduationYear}
-                  onChange={(e) => {
-                    const newEdu = [...resume.education];
-                    newEdu[index].graduationYear = e.target.value;
-                    setResume({ ...resume, education: newEdu });
-                  }}
-                />
-                <div className="flex items-center justify-between space-x-2 mt-2">
-                  <div className="flex items-center space-x-2">
+              <div key={index} className="mb-6 p-4 bg-white rounded-md shadow-sm">
+                <div className="flex justify-between items-center mb-3">
+                  <h4 className="font-medium text-gray-700">Education {index + 1}</h4>
+                  <div className="flex items-center gap-2">
                     {index > 0 && (
-                      <button className="bg-primary text-white p-2 items-center rounded-full text-sm hover:text-tertiary cursor-pointer" onClick={() => moveEduUp(index)}>
-                        <ArrowUp className="w-4 h-4" />
+                      <button 
+                        className="p-1.5 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors" 
+                        onClick={() => moveEduUp(index)}
+                        aria-label="Move up"
+                      >
+                        <ArrowUp className="w-4 h-4 text-gray-600" />
                       </button>
                     )}
                     {index < resume.education.length - 1 && (
-                      <button className="bg-primary text-white p-2 items-center rounded-full text-sm hover:text-tertiary cursor-pointer" onClick={() => moveEduDown(index)}>
-                        <ArrowDown className="w-4 h-4" />
+                      <button 
+                        className="p-1.5 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors" 
+                        onClick={() => moveEduDown(index)}
+                        aria-label="Move down"
+                      >
+                        <ArrowDown className="w-4 h-4 text-gray-600" />
+                      </button>
+                    )}
+                    {resume.education.length > 1 && (
+                      <button
+                        className="p-1.5 rounded-md bg-red-50 hover:bg-red-100 transition-colors text-red-500"
+                        onClick={() => {
+                          const newEdu = resume.education.filter((_, i) => i !== index);
+                          setResume({ ...resume, education: newEdu });
+                        }}
+                        aria-label="Remove"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+                        </svg>
                       </button>
                     )}
                   </div>
-                  {resume.education.length > 1 && (
-                    <button
-                      className="text-sm text-red-500 cursor-pointer px-2"
-                      onClick={() => {
-                        const newEdu = resume.education.filter((_, i) => i !== index);
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">School</label>
+                    <input
+                      type="text"
+                      placeholder="School Name"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+                      value={edu.school}
+                      onChange={(e) => {
+                        const newEdu = [...resume.education];
+                        newEdu[index].school = e.target.value;
                         setResume({ ...resume, education: newEdu });
                       }}
-                    >
-                      Remove
-                    </button>
-                  )}
+                    />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Year of Graduation</label>
+                    <input
+                      type="text"
+                      placeholder="e.g., 2023"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+                      value={edu.graduationYear}
+                      onChange={(e) => {
+                        const newEdu = [...resume.education];
+                        newEdu[index].graduationYear = e.target.value;
+                        setResume({ ...resume, education: newEdu });
+                      }}
+                    />
+                  </div>
+                  
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Degree</label>
+                    <input
+                      type="text"
+                      placeholder="Degree"
+                      className="w-full px-4 py-2.5 bg-gray-50/70 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 transition-colors"
+                      value={edu.degree}
+                      onChange={(e) => {
+                        const newEdu = [...resume.education];
+                        newEdu[index].degree = e.target.value;
+                        setResume({ ...resume, education: newEdu });
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
             ))}
+            
             <button
-              className="btn btn-secondary btn-sm flex gap-1 bg-primary text-white p-2 items-center rounded-3xl px-3 pr-4 text-sm hover:text-tertiary cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors"
               onClick={() =>
                 setResume({
                   ...resume,
@@ -807,472 +927,617 @@ const ResumeBuilder = () => {
               }
             >
               <Plus className="w-4 h-4" />
-              Education
+              <span>Add Education</span>
             </button>
           </div>
         );
       case 4:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-pextralight mb-5">Step 4: Skills & Summary</h3>
-            <label className="block font-plight mb-1">Add Skill (max 5)</label>
-            <div className="flex mb-3">
-              <input
-                type="text"
-                placeholder="e.g., JavaScript"
-                className="input input-bordered w-full border p-1"
-                value={currentSkill}
-                onChange={(e) => setCurrentSkill(e.target.value)}
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 4: Skills & Summary</h3>
+            
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Professional Summary</label>
+              <textarea
+                placeholder="A brief summary about yourself..."
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-colors min-h-[120px]"
+                value={resume.summary}
+                onChange={(e) => setResume({ ...resume, summary: e.target.value })}
               />
-              <button
-                className="btn btn-secondary ml-2 bg-primary text-white p-2 rounded"
-                onClick={() => {
-                  if (currentSkill.trim() && resume.skills.length < 5) {
-                    setResume({ ...resume, skills: [...resume.skills, currentSkill.trim()] });
-                    setCurrentSkill("");
-                  }
-                }}
-              >
-                <Plus className="w-5 h-5" />
-              </button>
             </div>
-            {resume.skills.length > 0 && (
-              <ul className="mb-4">
-                {resume.skills.map((skill, i) => (
-                  <li key={i} className="flex items-center justify-between">
-                    <span className="bg-secondary m-1 px-1.5 rounded">{skill}</span>
-                    <button
-                      className="text-sm text-red-500 cursor-pointer px-2"
-                      onClick={() => {
-                        const newSkills = resume.skills.filter((_, index) => index !== i);
-                        setResume({ ...resume, skills: newSkills });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <label className="block font-plight mb-1">Professional Summary</label>
-            <textarea
-              placeholder="A brief summary about yourself..."
-              className="textarea textarea-bordered w-full mb-3 border p-1"
-              value={resume.summary}
-              onChange={(e) => setResume({ ...resume, summary: e.target.value })}
-            />
+            
+            <div className="mb-6">
+              <div className="flex justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700">Skills (max 5)</label>
+                <span className="text-xs text-gray-500">{resume.skills.length}/5 skills added</span>
+              </div>
+              
+              <div className="flex mb-3">
+                <input
+                  type="text"
+                  placeholder="e.g., JavaScript"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-colors"
+                  value={currentSkill}
+                  onChange={(e) => setCurrentSkill(e.target.value)}
+                  disabled={resume.skills.length >= 5}
+                />
+                <button
+                  className={`px-4 flex items-center justify-center ${
+                    resume.skills.length >= 5 || !currentSkill.trim()
+                      ? "bg-gray-300 cursor-not-allowed"
+                      : "bg-primary hover:bg-primary/90"
+                  } text-white rounded-r-md transition-colors`}
+                  onClick={() => {
+                    if (currentSkill.trim() && resume.skills.length < 5) {
+                      setResume({ ...resume, skills: [...resume.skills, currentSkill.trim()] });
+                      setCurrentSkill("");
+                    }
+                  }}
+                  disabled={resume.skills.length >= 5 || !currentSkill.trim()}
+                >
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+              
+              {resume.skills.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {resume.skills.map((skill, i) => (
+                    <div key={i} className="bg-gray-100 px-3 py-1.5 rounded-md flex items-center gap-2 group">
+                      <span className="text-gray-800">{skill}</span>
+                      <button
+                        onClick={() => {
+                          const newSkills = resume.skills.filter((_, index) => index !== i);
+                          setResume({ ...resume, skills: newSkills });
+                        }}
+                        className="text-gray-400 hover:text-red-500 transition-colors"
+                        aria-label="Remove skill"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            
             <button
-              className="bg-gradient-to-r from-primary to-tertiary text-white flex p-2 rounded-3xl px-4 hover:opacity-90 transition duration-300"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-primary to-primary/80 text-white rounded-md hover:opacity-90 transition-colors mt-4"
               onClick={generateSuggestions}
             >
-              <Sparkles className="w-5 h-5 mr-2 text-white" />
-              Generate AI Suggestions
+              <Sparkles className="w-5 h-5" />
+              <span>Generate AI Suggestions</span>
             </button>
-
           </div>
         );
       case 5:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-pextralight mb-5">Step 5: Additional Content</h3>
-            <label className="block font-plight mb-1">Add Language</label>
-            <div className="flex mb-3">
-              <input
-                type="text"
-                placeholder="e.g., English"
-                className="input input-bordered w-full border p-1"
-                value={currentLanguage}
-                onChange={(e) => setCurrentLanguage(e.target.value)}
-              />
-              <button
-                className="btn btn-secondary ml-2 bg-primary text-white p-2 rounded"
-                onClick={() => {
-                  if (currentLanguage.trim()) {
-                    setResume({
-                      ...resume,
-                      additionalContent: {
-                        ...resume.additionalContent,
-                        languages: [...resume.additionalContent.languages, currentLanguage.trim()],
-                      },
-                    });
-                    setCurrentLanguage("");
-                  }
-                }}
-              >
-                <Plus className="w-5 h-5" />
-              </button>
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 5: Additional Content</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Add optional information to enhance your resume.
+            </p>
+            
+            {/* Languages Section */}
+            <div className="mb-6">
+              <div className="flex justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700">Languages</label>
+                <span className="text-xs text-gray-500">{resume.additionalContent.languages.length} languages added</span>
+              </div>
+              
+              <div className="flex mb-3">
+                <input
+                  type="text"
+                  placeholder="e.g., English (Fluent)"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-colors"
+                  value={currentLanguage}
+                  onChange={(e) => setCurrentLanguage(e.target.value)}
+                />
+                <button
+                  className={`px-4 flex items-center justify-center ${
+                    !currentLanguage.trim() ? "bg-gray-300 cursor-not-allowed" : "bg-primary hover:bg-primary/90"
+                  } text-white rounded-r-md transition-colors`}
+                  onClick={() => {
+                    if (currentLanguage.trim()) {
+                      setResume({
+                        ...resume,
+                        additionalContent: {
+                          ...resume.additionalContent,
+                          languages: [...resume.additionalContent.languages, currentLanguage.trim()],
+                        },
+                      });
+                      setCurrentLanguage("");
+                    }
+                  }}
+                  disabled={!currentLanguage.trim()}
+                >
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+              
+              {resume.additionalContent.languages.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {resume.additionalContent.languages.map((lang, i) => (
+                    <div key={i} className="bg-gray-100 px-3 py-1.5 rounded-md flex items-center gap-2">
+                      <span className="text-gray-800">{lang}</span>
+                      <button
+                        onClick={() => {
+                          const newLang = resume.additionalContent.languages.filter(
+                            (_, index) => index !== i
+                          );
+                          setResume({
+                            ...resume,
+                            additionalContent: { ...resume.additionalContent, languages: newLang },
+                          });
+                        }}
+                        className="text-gray-400 hover:text-red-500 transition-colors"
+                        aria-label="Remove language"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            {resume.additionalContent.languages.length > 0 && (
-              <ul className="mb-4">
-                {resume.additionalContent.languages.map((lang, i) => (
-                  <li key={i} className="flex items-center justify-between">
-                    <span className="bg-secondary m-1 px-1.5 rounded">{lang}</span>
-                    <button
-                      className="text-sm text-red-500 cursor-pointer px-2"
-                      onClick={() => {
-                        const newLang = resume.additionalContent.languages.filter((_, index) => index !== i);
+            
+            {/* References Section */}
+            <div className="mb-6">
+              <div className="flex justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700">References (Max 2)</label>
+                <span className="text-xs text-gray-500">{resume.additionalContent.references.length}/2 references added</span>
+              </div>
+              
+              <div className="mb-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <input
+                    type="text"
+                    placeholder="Reference Name"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-colors"
+                    value={currentReferenceName}
+                    onChange={(e) => setCurrentReferenceName(e.target.value)}
+                    disabled={resume.additionalContent.references.length >= 2}
+                  />
+                </div>
+                <div className="flex">
+                  <input
+                    type="text"
+                    placeholder="Reference Contact"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-colors"
+                    value={currentReferenceContact}
+                    onChange={(e) => setCurrentReferenceContact(e.target.value)}
+                    disabled={resume.additionalContent.references.length >= 2}
+                  />
+                  <button
+                    className={`px-4 flex items-center justify-center ${
+                      resume.additionalContent.references.length >= 2 || !currentReferenceName.trim() || !currentReferenceContact.trim()
+                        ? "bg-gray-300 cursor-not-allowed"
+                        : "bg-primary hover:bg-primary/90"
+                    } text-white rounded-r-md transition-colors`}
+                    onClick={() => {
+                      if (
+                        currentReferenceName.trim() &&
+                        currentReferenceContact.trim() &&
+                        resume.additionalContent.references.length < 2
+                      ) {
                         setResume({
                           ...resume,
-                          additionalContent: { ...resume.additionalContent, languages: newLang },
-                        });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {/* References: Now two separate inputs per reference; maximum 2 */}
-            <label className="block font-plight mb-1">Add Reference (Max 2)</label>
-            <div className="flex mb-3 space-x-2">
-              <input
-                type="text"
-                placeholder="Reference Name"
-                className="input input-bordered w-full border p-1"
-                value={currentReferenceName}
-                onChange={(e) => setCurrentReferenceName(e.target.value)}
-              />
-              <input
-                type="text"
-                placeholder="Reference Contact"
-                className="input input-bordered w-full border p-1"
-                value={currentReferenceContact}
-                onChange={(e) => setCurrentReferenceContact(e.target.value)}
-              />
-              <button
-                className="btn btn-secondary ml-2 bg-primary text-white p-2 rounded"
-                onClick={() => {
-                  if (
-                    currentReferenceName.trim() &&
-                    currentReferenceContact.trim() &&
-                    resume.additionalContent.references.length < 2
-                  ) {
-                    setResume({
-                      ...resume,
-                      additionalContent: {
-                        ...resume.additionalContent,
-                        references: [
-                          ...resume.additionalContent.references,
-                          {
-                            name: currentReferenceName.trim(),
-                            contact: currentReferenceContact.trim(),
+                          additionalContent: {
+                            ...resume.additionalContent,
+                            references: [
+                              ...resume.additionalContent.references,
+                              {
+                                name: currentReferenceName.trim(),
+                                contact: currentReferenceContact.trim(),
+                              },
+                            ],
                           },
-                        ],
-                      },
-                    });
-                    setCurrentReferenceName("");
-                    setCurrentReferenceContact("");
-                  }
-                }}
-              >
-                <Plus className="w-5 h-5" />
-              </button>
-            </div>
-            {resume.additionalContent.references.length > 0 && (
-              <ul className="mb-4">
-                {resume.additionalContent.references.map((ref, i) => (
-                  <li key={i} className="flex items-center justify-between">
-                    <span className="bg-secondary m-1 px-1.5 rounded">
-                      {ref.name} - {ref.contact}
-                    </span>
-                    <button
-                      className="text-sm text-red-500 cursor-pointer px-2"
-                      onClick={() => {
-                        const newRef = resume.additionalContent.references.filter((_, index) => index !== i);
-                        setResume({
-                          ...resume,
-                          additionalContent: { ...resume.additionalContent, references: newRef },
                         });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                        setCurrentReferenceName("");
+                        setCurrentReferenceContact("");
+                      }
+                    }}
+                    disabled={
+                      resume.additionalContent.references.length >= 2 ||
+                      !currentReferenceName.trim() ||
+                      !currentReferenceContact.trim()
+                    }
+                  >
+                    <Plus className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              
+              {resume.additionalContent.references.length > 0 && (
+                <div className="space-y-2">
+                  {resume.additionalContent.references.map((ref, i) => (
+                    <div key={i} className="bg-gray-100 px-4 py-2 rounded-md flex justify-between items-center">
+                      <div>
+                        <div className="font-medium text-gray-800">{ref.name}</div>
+                        <div className="text-sm text-gray-600">{ref.contact}</div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const newRef = resume.additionalContent.references.filter(
+                            (_, index) => index !== i
+                          );
+                          setResume({
+                            ...resume,
+                            additionalContent: { ...resume.additionalContent, references: newRef },
+                          });
+                        }}
+                        className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                        aria-label="Remove reference"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                          <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         );
       case 6:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-pextralight mb-5">Step 6: Template Selection</h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 6: Template Selection</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Choose a template design for your resume.
+            </p>
+            
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {["template2", "template3", "template4", "template5", "template6", "template7"].map((tpl) => (
                 <div
                   key={tpl}
-                  className={`relative overflow-hidden rounded-2xl shadow-md transition-all duration-300 ${resume.template === tpl ? "border-2 border-primary scale-105" : "border-2 border-gray-300"
-                    } cursor-pointer hover:shadow-lg hover:scale-105`}
+                  className={`overflow-hidden rounded-md transition-all duration-200 cursor-pointer ${
+                    resume.template === tpl 
+                      ? "ring-2 ring-primary scale-[1.02]" 
+                      : "hover:shadow-md hover:scale-[1.02]"
+                  }`}
                   onClick={() => setResume({ ...resume, template: tpl })}
                 >
-                  <img
-                    src={templateImages[tpl]}
-                    alt={tpl}
-                    className="w-full h-auto rounded-t-2xl"
-                  />
-                  <p className="text-center text-sm font-pextralight text-primary bg-gray-100 py-2 rounded-b-2xl">
-                    {tpl.replace("template", "Template ")}
-                  </p>
+                  <div className="aspect-[3/4] relative">
+                    <img
+                      src={templateImages[tpl]}
+                      alt={tpl}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className={`absolute inset-0 ${resume.template === tpl ? "bg-primary/10" : "hover:bg-black/5"}`}></div>
+                  </div>
+                  <div className="py-2 px-3 bg-white text-center">
+                    <p className="text-sm font-medium text-gray-700">
+                      {tpl.replace("template", "Template ")}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
-
         );
       case 7:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-pextralight mb-1">Step 7: AI Optimization</h3>
-            <p className="text-sm text-gray-600 mb-5">
-              Click the button below to optimize your resume using AI-powered suggestions.
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 7: AI Optimization</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Enhance your resume with AI-powered optimization to highlight your strengths and improve your chances of getting noticed.
             </p>
-            <button
-              className="bg-gradient-to-r from-primary to-tertiary text-white flex p-2 rounded-3xl px-4 hover:opacity-90 transition duration-300 cursor-pointer"
-              onClick={optimizeResume}
-            >
-              Optimize Resume
-            </button>
+            
+            <div className="bg-gradient-to-r from-primary/5 to-primary/10 rounded-lg p-6 mb-6">
+              <div className="flex flex-col items-center text-center">
+                <Sparkles className="w-10 h-10 text-primary mb-3" />
+                <h4 className="text-lg font-medium text-gray-800 mb-2">AI Resume Optimization</h4>
+                <p className="text-gray-600 mb-4">Our AI will analyze your resume and suggest improvements to your summary, skills, work experience, and education details.</p>
+                <button
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors font-medium"
+                  onClick={optimizeResume}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      <span>Optimizing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-5 h-5" />
+                      <span>Optimize Resume</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+            
             {showOptimizeModal && aiResume && editableAiResume && (
-              <div className="fixed inset-0 flex items-center justify-center z-50 bg-transparent bg-opacity-10 backdrop-blur-sm">
-                <div className="bg-white w-full max-w-5xl p-6 rounded shadow-lg relative max-h-[90vh] overflow-y-auto">
-                  <h2 className="text-xl text-primary font-pextralight mb-1">AI-Optimized Resume Comparison</h2>
-                  <div className="grid grid-cols-2 gap-6">
-                    {/* LEFT: Existing Resume */}
-                    <div className="border-r border-gray-300 pr-4">
-                      <h3 className="text-lg font-semibold  text-primary mb-2">Current Resume</h3>
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Summary:</p>
-                        <p>{resume.summary || "No summary"}</p>
-                      </div>
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Skills:</p>
-                        <ul className="list-disc list-inside">
-                          {resume.skills?.length ? (
-                            resume.skills.map((skill, i) => <li key={i}>{skill}</li>)
+              <div className="fixed inset-0 flex items-center justify-center z-50 bg-black/50">
+                <div className="bg-white w-full max-w-5xl p-6 rounded-lg shadow-lg relative max-h-[90vh] overflow-y-auto">
+                  <h2 className="text-xl font-bold text-primary mb-4">AI Optimized Resume Comparison</h2>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Current Resume */}
+                    <div className="border rounded-lg p-4 bg-gray-50">
+                      <h3 className="text-lg font-medium text-gray-800 mb-3">Current Resume</h3>
+                      
+                      <div className="space-y-4">
+                        <div>
+                          <h4 className="font-medium text-gray-700">Summary:</h4>
+                          <p className="text-sm text-gray-600">{resume.summary || "No summary"}</p>
+                        </div>
+                        
+                        <div>
+                          <h4 className="font-medium text-gray-700">Skills:</h4>
+                          {resume.skills && resume.skills.length > 0 ? (
+                            <ul className="list-disc pl-5 text-sm text-gray-600">
+                              {resume.skills.map((skill, index) => (
+                                <li key={index}>{skill}</li>
+                              ))}
+                            </ul>
                           ) : (
-                            <li>No skills</li>
+                            <p className="text-sm text-gray-600">No skills</p>
                           )}
-                        </ul>
-                      </div>
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Work Experience:</p>
-                        {resume.workExperience.map((exp, i) => (
-                          <div key={i} className="mb-2">
-                            <p className="font-pextralight text-primary">
-                              {exp.jobTitle} at {exp.company} ({exp.startDate} - {exp.endDate})
-                            </p>
-                            <p>{exp.responsibilities}</p>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Education:</p>
-                        {resume.education.map((edu, i) => (
-                          <div key={i} className="mb-2">
-                            <p className="font-pextralight text-primary">
-                              {edu.degree} ({edu.graduationYear})
-                            </p>
-                            <p>{edu.school}</p>
-                          </div>
-                        ))}
+                        </div>
+                        
+                        <div>
+                          <h4 className="font-medium text-gray-700">Work Experience:</h4>
+                          {resume.workExperience && resume.workExperience.length > 0 && resume.workExperience[0].jobTitle ? (
+                            <div className="space-y-2">
+                              {resume.workExperience.map((exp, index) => (
+                                <div key={index} className="text-sm">
+                                  <p className="font-medium">{exp.jobTitle} at {exp.company}</p>
+                                  <p className="text-gray-600">{exp.startDate} - {exp.endDate}</p>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-gray-600">No work experience</p>
+                          )}
+                        </div>
+                        
+                        <div>
+                          <h4 className="font-medium text-gray-700">Education:</h4>
+                          {resume.education && resume.education.length > 0 && resume.education[0].school ? (
+                            <div className="space-y-2">
+                              {resume.education.map((edu, index) => (
+                                <div key={index} className="text-sm">
+                                  <p className="font-medium">{edu.degree}</p>
+                                  <p className="text-gray-600">{edu.school}, {edu.graduationYear}</p>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-gray-600">No education</p>
+                          )}
+                        </div>
                       </div>
                     </div>
-
-                    {/* RIGHT: Editable AI-Optimized Resume */}
-                    <div className="pl-4">
-                      <h3 className="text-lg font-semibold  text-tertiary mb-2">
-                        AI-Optimized
-                      </h3>
-
-
-
-
-                      {/* SUMMARY */}
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Summary:</p>
-                        <textarea
-                          className="w-full border p-2 rounded"
-                          rows={3}
-                          value={editableAiResume.summary || ""}
-                          onChange={(e) =>
-                            setEditableAiResume((prev) => ({
-                              ...prev,
-                              summary: e.target.value,
-                            }))
-                          }
-                        />
-                      </div>
-
-                      {/* SKILLS */}
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Skills:</p>
-                        {editableAiResume.skills?.length ? (
-                          editableAiResume.skills.map((skill, i) => (
-                            <div key={i} className="flex items-center gap-2 mb-2">
-                              <input
-                                className="border p-1 rounded w-full"
-                                value={skill}
-                                onChange={(e) => {
-                                  const newSkills = [...editableAiResume.skills];
-                                  newSkills[i] = e.target.value;
-                                  setEditableAiResume((prev) => ({
-                                    ...prev,
-                                    skills: newSkills,
-                                  }));
-                                }}
-                              />
+                    
+                    {/* AI-Optimized Resume (Editable) */}
+                    <div className="border rounded-lg p-4">
+                      <h3 className="text-lg font-medium text-primary mb-3">AI-Optimized</h3>
+                      
+                      <div className="space-y-4">
+                        {/* Summary Section */}
+                        <div>
+                          <h4 className="font-medium text-gray-700 mb-1">Professional Summary</h4>
+                          <textarea
+                            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary transition-colors"
+                            rows="3"
+                            value={editableAiResume.summary}
+                            onChange={(e) => {
+                              setEditableAiResume({
+                                ...editableAiResume,
+                                summary: e.target.value
+                              });
+                            }}
+                          />
+                        </div>
+                        
+                        {/* Skills Section */}
+                        <div>
+                          <h4 className="font-medium text-gray-700 mb-1">Skills</h4>
+                          <textarea
+                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            rows="3"
+                            value={typeof editableAiResume.skills === 'string' 
+                              ? editableAiResume.skills 
+                              : Array.isArray(editableAiResume.skills) 
+                                ? editableAiResume.skills.join(', ') 
+                                : ''}
+                            onChange={(e) => {
+                              // Store skills as a string in the editable state
+                              // It will be processed into an array when the resume is updated
+                              setEditableAiResume({
+                                ...editableAiResume,
+                                skills: e.target.value
+                              });
+                            }}
+                          />
+                        </div>
+                        
+                        {/* Work Experience Section */}
+                        <div>
+                          <h4 className="font-medium text-gray-700 mb-1">Work Experience</h4>
+                          {editableAiResume.workExperience.map((exp, expIndex) => (
+                            <div key={expIndex} className="mb-3 p-3 bg-gray-50 rounded-md border border-gray-200">
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
+                                <div>
+                                  <label className="block text-xs text-gray-600">Job Title</label>
+                                  <input
+                                    type="text"
+                                    className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                    value={exp.jobTitle}
+                                    onChange={(e) => {
+                                      const newExp = [...editableAiResume.workExperience];
+                                      newExp[expIndex].jobTitle = e.target.value;
+                                      setEditableAiResume({
+                                        ...editableAiResume,
+                                        workExperience: newExp
+                                      });
+                                    }}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-xs text-gray-600">Company</label>
+                                  <input
+                                    type="text"
+                                    className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                    value={exp.company}
+                                    onChange={(e) => {
+                                      const newExp = [...editableAiResume.workExperience];
+                                      newExp[expIndex].company = e.target.value;
+                                      setEditableAiResume({
+                                        ...editableAiResume,
+                                        workExperience: newExp
+                                      });
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                              <div className="mb-2">
+                                <label className="block text-xs text-gray-600">Duration</label>
+                                <input
+                                  type="text"
+                                  className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                  value={exp.duration || `${exp.startDate} - ${exp.endDate}`}
+                                  onChange={(e) => {
+                                    const newExp = [...editableAiResume.workExperience];
+                                    newExp[expIndex].duration = e.target.value;
+                                    setEditableAiResume({
+                                      ...editableAiResume,
+                                      workExperience: newExp
+                                    });
+                                  }}
+                                />
+                              </div>
+                              
+                              <div>
+                                <label className="block text-xs text-gray-600">Responsibilities</label>
+                                {exp.responsibilities && Array.isArray(exp.responsibilities) ? (
+                                  <div className="space-y-1">
+                                    {exp.responsibilities.map((resp, respIndex) => (
+                                      <div key={respIndex} className="flex items-center gap-1">
+                                        <span className="text-xs text-gray-500 min-w-[15px]">{respIndex + 1}.</span>
+                                        <input
+                                          type="text"
+                                          className="w-full px-2 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                          value={resp}
+                                          onChange={(e) => {
+                                            const newExp = [...editableAiResume.workExperience];
+                                            newExp[expIndex].responsibilities[respIndex] = e.target.value;
+                                            setEditableAiResume({
+                                              ...editableAiResume,
+                                              workExperience: newExp
+                                            });
+                                          }}
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <textarea
+                                    className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                    rows="2"
+                                    value={exp.responsibilities || ""}
+                                    onChange={(e) => {
+                                      const newExp = [...editableAiResume.workExperience];
+                                      newExp[expIndex].responsibilities = e.target.value;
+                                      setEditableAiResume({
+                                        ...editableAiResume,
+                                        workExperience: newExp
+                                      });
+                                    }}
+                                  />
+                                )}
+                              </div>
                             </div>
-                          ))
-                        ) : (
-                          <p>No skills</p>
-                        )}
-                      </div>
-
-                      {/* WORK EXPERIENCE */}
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Work Experience:</p>
-                        {editableAiResume.workExperience?.map((exp, i) => (
-                          <div key={i} className="border p-2 rounded mb-2">
-                            <label className="block text-sm font-pextralight text-primary">
-                              Job Title:
-                            </label>
-                            <input
-                              className="border p-1 rounded w-full mb-2"
-                              value={exp.jobTitle}
-                              onChange={(e) => {
-                                const newWork = [...editableAiResume.workExperience];
-                                newWork[i].jobTitle = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  workExperience: newWork,
-                                }));
-                              }}
-                            />
-                            <label className="block text-sm font-pextralight text-primary">
-                              Company:
-                            </label>
-                            <input
-                              className="border p-1 rounded w-full mb-2"
-                              value={exp.company}
-                              onChange={(e) => {
-                                const newWork = [...editableAiResume.workExperience];
-                                newWork[i].company = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  workExperience: newWork,
-                                }));
-                              }}
-                            />
-                            <label className="block text-sm font-pextralight text-primary">
-                              Duration:
-                            </label>
-                            <input
-                              className="border p-1 rounded w-full mb-2"
-                              value={exp.duration}
-                              onChange={(e) => {
-                                const newWork = [...editableAiResume.workExperience];
-                                newWork[i].duration = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  workExperience: newWork,
-                                }));
-                              }}
-                            />
-                            <label className="block text-sm font-pextralight text-primary">
-                              Responsibilities:
-                            </label>
-                            <textarea
-                              className="border p-1 rounded w-full"
-                              rows={3}
-                              value={Array.isArray(exp.responsibilities) 
-                                ? exp.responsibilities.map(resp => resp.endsWith('.') ? resp.slice(0, -1) : resp).join(', ') 
-                                : exp.responsibilities}
-                              onChange={(e) => {
-                                const newWork = [...editableAiResume.workExperience];
-                                newWork[i].responsibilities = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  workExperience: newWork,
-                                }));
-                              }}
-                            />
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* EDUCATION */}
-                      <div className="mb-4">
-                        <p className="font-pextralight text-primary">Education:</p>
-                        {editableAiResume.education?.map((edu, i) => (
-                          <div key={i} className="border p-2 rounded mb-2">
-                            <label className="block text-sm font-pextralight text-primary">
-                              Degree:
-                            </label>
-                            <input
-                              className="border p-1 rounded w-full mb-2"
-                              value={edu.degree}
-                              onChange={(e) => {
-                                const newEdu = [...editableAiResume.education];
-                                newEdu[i].degree = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  education: newEdu,
-                                }));
-                              }}
-                            />
-                            <label className="block text-sm font-pextralight text-primary">
-                              Graduation Year:
-                            </label>
-                            <input
-                              className="border p-1 rounded w-full mb-2"
-                              value={edu.graduationYear}
-                              onChange={(e) => {
-                                const newEdu = [...editableAiResume.education];
-                                newEdu[i].graduationYear = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  education: newEdu,
-                                }));
-                              }}
-                            />
-                            <label className="block text-sm font-pextralight text-primary">
-                              School:
-                            </label>
-                            <input
-                              className="border p-1 rounded w-full"
-                              value={edu.school}
-                              onChange={(e) => {
-                                const newEdu = [...editableAiResume.education];
-                                newEdu[i].school = e.target.value;
-                                setEditableAiResume((prev) => ({
-                                  ...prev,
-                                  education: newEdu,
-                                }));
-                              }}
-                            />
-                          </div>
-                        ))}
+                          ))}
+                        </div>
+                        
+                        {/* Education Section */}
+                        <div>
+                          <h4 className="font-medium text-gray-700 mb-1">Education</h4>
+                          {editableAiResume.education.map((edu, eduIndex) => (
+                            <div key={eduIndex} className="mb-3 p-3 bg-gray-50 rounded-md border border-gray-200">
+                              <div className="grid grid-cols-1 gap-2 mb-2">
+                                <div>
+                                  <label className="block text-xs text-gray-600">School</label>
+                                  <input
+                                    type="text"
+                                    className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                    value={edu.school}
+                                    onChange={(e) => {
+                                      const newEdu = [...editableAiResume.education];
+                                      newEdu[eduIndex].school = e.target.value;
+                                      setEditableAiResume({
+                                        ...editableAiResume,
+                                        education: newEdu
+                                      });
+                                    }}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-xs text-gray-600">Degree</label>
+                                  <input
+                                    type="text"
+                                    className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                    value={edu.degree}
+                                    onChange={(e) => {
+                                      const newEdu = [...editableAiResume.education];
+                                      newEdu[eduIndex].degree = e.target.value;
+                                      setEditableAiResume({
+                                        ...editableAiResume,
+                                        education: newEdu
+                                      });
+                                    }}
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-xs text-gray-600">Graduation Year</label>
+                                  <input
+                                    type="text"
+                                    className="w-full px-3 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-primary/30"
+                                    value={edu.graduationYear}
+                                    onChange={(e) => {
+                                      const newEdu = [...editableAiResume.education];
+                                      newEdu[eduIndex].graduationYear = e.target.value;
+                                      setEditableAiResume({
+                                        ...editableAiResume,
+                                        education: newEdu
+                                      });
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
-
-                  {/* Buttons */}
-                  <div className="flex justify-end mt-6 space-x-4">
+                  
+                  <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
                     <button
-                      className="btn btn-outline"
+                      className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 transition-colors"
                       onClick={() => setShowOptimizeModal(false)}
                     >
                       Cancel
                     </button>
                     <button
-                      className="bg-tertiary text-white flex p-2 rounded-3xl px-4 hover:opacity-90 transition duration-300 cursor-pointer"
+                      className="px-4 py-2 bg-gray-700 text-white rounded-md hover:bg-gray-800 transition-colors"
                       onClick={handleReOptimize}
                     >
                       Re-Optimize
                     </button>
                     <button
-                      className="bg-gradient-to-r from-primary to-tertiary text-white flex p-2 rounded-3xl px-4 hover:opacity-90 transition duration-300 cursor-pointer"
+                      className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors"
                       onClick={handleUpdateAiResume}
                     >
                       Update
@@ -1281,44 +1546,57 @@ const ResumeBuilder = () => {
                 </div>
               </div>
             )}
-
           </div>
         );
       case 8:
         return (
-          <div>
-            <h3 className="text-xl text-primary font-plight mb-5 text-center">Your Resume is Ready!</h3>
-            <h3 className="text-xl text-primary font-pextralight mb-5">Preview & Export</h3>
-            <div className="border p-4 rounded-lg bg-white text-black mb-3">
-              <h4 className="text-lg font-bold mb-3">Preview</h4>
+          <div className="max-w-3xl mx-auto">
+            <h3 className="text-xl font-medium text-primary mb-2 pb-2 border-b">Step 8: Preview & Export</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Your resume is ready! Preview and download it or save it to your account.
+            </p>
+            
+            <div className="bg-white rounded-md shadow-sm overflow-hidden mb-8">
               {pdfPreviewUrl ? (
                 <iframe
                   ref={pdfRef}
                   src={pdfPreviewUrl}
-                  className="w-full h-[800px] border"
-                  title="PDF Preview"
+                  className="w-full h-[600px] border-0"
+                  title="Resume Preview"
                 ></iframe>
               ) : (
-                <p>Loading preview...</p>
+                <div className="flex items-center justify-center h-[600px] bg-gray-50">
+                  <p className="text-gray-500">Loading preview...</p>
+                </div>
               )}
             </div>
-            <div className="flex gap-4 justify-center">
+            
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <button
-                className="bg-primary text-white px-3 py-2 rounded-3xl hover:text-tertiary cursor-pointer"
+                className="px-5 py-2.5 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors inline-flex items-center justify-center gap-2"
                 onClick={downloadPDF}
               >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+                </svg>
                 Download PDF
               </button>
               <button
-                className="bg-tertiary text-white px-3 py-2 rounded-3xl hover:text-primary cursor-pointer"
+                className="px-5 py-2.5 bg-gray-700 text-white rounded-md hover:bg-gray-800 transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 onClick={savePDFToFirebase}
-                disabled={savingPDF}
+                disabled={savingPDF || pdfSaved}
               >
-                {savingPDF ? "Saving..." : "Save PDF"}
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z" />
+                </svg>
+                {savingPDF ? "Saving..." : pdfSaved ? "Saved to Account" : "Save to Account"}
               </button>
             </div>
+            
             {saveConfirmation && (
-              <p className="text-center mt-3 text-green-600">{saveConfirmation}</p>
+              <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-md text-green-600 text-center">
+                {saveConfirmation}
+              </div>
             )}
           </div>
         );
@@ -1332,13 +1610,33 @@ const ResumeBuilder = () => {
       <div className="card w-full">
         {/* <h2 className="text-3xl font-bold text-center mb-6">Resume Builder</h2> */}
         {/* Progress Bar */}
-        <div className="relative w-full bg-gray-300 h-2 rounded-full mb-6">
-          <div
-            className="absolute top-0 left-0 h-full bg-primary rounded-full transition-all"
-            style={{
-              width: `${step / 8 * 100}%`,
-            }}
-          ></div>
+        <div className="relative w-full h-3 rounded-full bg-gray-100 mb-8 overflow-hidden">
+          <div className="absolute h-full top-0 left-0 flex">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div 
+                key={index}
+                className={`h-full w-[4.5rem] md:w-24 ${
+                  index < step ? 'bg-primary' : 'bg-transparent'
+                } ${index < 7 && 'border-r border-white/30'} transition-all duration-500 ease-out`}
+              />
+            ))}
+          </div>
+          <div 
+            className="absolute top-0 left-0 h-full bg-gradient-to-r from-primary to-primary/80 transition-all duration-700 ease-out"
+            style={{ width: `${(step / 8) * 100}%` }}
+          />
+          <div className="absolute top-0 left-0 w-full h-full flex justify-between px-1">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div 
+                key={index}
+                className={`relative h-3 flex items-center justify-center w-6 z-10 ${
+                  index < step ? 'text-white' : 'text-gray-400'
+                }`}
+              >
+                <span className="absolute text-[9px] font-semibold">{index + 1}</span>
+              </div>
+            ))}
+          </div>
         </div>
 
         {errorMessage && (
@@ -1347,21 +1645,38 @@ const ResumeBuilder = () => {
           </div>
         )}
         {loading && (
-          <div className="mb-4 p-4 bg-gradient-to-r from-primary to-tertiary text-white text-center rounded-2xl">
-            Loading...
+          <div className="mb-4 p-4 bg-gradient-to-r from-primary/90 to-primary/70 text-white text-center rounded-md shadow-sm">
+            <div className="flex items-center justify-center gap-2">
+              <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <span>Processing...</span>
+            </div>
           </div>
-
         )}
         {renderStep()}
         <div className="flex justify-between mt-8">
           {step > 1 && (
-            <button className="btn bg-primary text-white font-pregular px-3 p-2 rounded-3xl hover:text-tertiary cursor-pointer" onClick={prevStep}>
+            <button 
+              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors inline-flex items-center justify-center gap-2" 
+              onClick={prevStep}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+              </svg>
               Back
             </button>
           )}
           {step < 8 && (
-            <button className="btn btn-primary ml-auto bg-primary text-white font-pregular px-3 p-2 rounded-3xl hover:text-tertiary cursor-pointer" onClick={nextStep}>
+            <button 
+              className="ml-auto px-4 py-2 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors inline-flex items-center justify-center gap-2" 
+              onClick={nextStep}
+            >
               Next
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+              </svg>
             </button>
           )}
         </div>
