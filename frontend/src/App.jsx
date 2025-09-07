@@ -17,7 +17,7 @@ const App = () => {
     <Router>
       {/* {user && <Header />} */}
       <Routes>
-        <Route path="/" exact element={<h1>Hello</h1>} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" exact element={<Login />} />
         <Route path="/signup" exact element={<Signup />} />
         {/* Protect Dashboard and Resume Builder */}
